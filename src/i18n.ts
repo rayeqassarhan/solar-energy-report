@@ -1,4 +1,4 @@
-import type { ApplianceId, CloudImpactLevel, EmergencyScenario, ForecastAlert, Language } from '@/types';
+import type { ApplianceId, CloudImpactLevel, EmergencyScenario, ForecastAlert, Language, LoadPresetId } from '@/types';
 
 export const DEFAULT_LOCATIONS: Record<Language, string> = {
   ar: 'المفرق، الأردن',
@@ -151,6 +151,45 @@ export type Translation = {
   partialAdvice: (needed: string) => string;
   appliances: Record<ApplianceId, { name: string; desc: string }>;
 
+  // Editable load schedule
+  loadPresetLabel: string;
+  loadPresets: Record<LoadPresetId, { label: string; desc: string }>;
+  loadCustomPreset: string;
+  loadEditTimeLabel: string;
+  loadAutoPick: string;
+  loadWhyTitle: string;
+  loadShareBtn: string;
+  loadShareModalTitle: string;
+  loadShareModalNote: string;
+  loadPlanSummary: (covered: string, total: string, pct: number) => string;
+  loadPlanGridNote: (kwh: string) => string;
+  loadReasonFullSolar: string;
+  loadReasonPartialSolar: (kwh: string) => string;
+  loadReasonLowSurplus: (kwh: string) => string;
+  loadReasonPeak: (time: string) => string;
+  loadReasonStagger: (name: string) => string;
+  loadReasonHeat: (temp: number) => string;
+  loadReasonLate: string;
+  loadInfoTitle: string;
+  loadInfoSubtitle: string;
+  loadInfoTotal: string;
+  loadInfoCovered: string;
+  loadInfoGrid: string;
+  loadInfoTimeline: string;
+  loadInfoWhy: string;
+  loadInfoFooter: string;
+  loadInfoZeroGrid: string;
+
+  // Theme & PWA
+  themeToLight: string;
+  themeToDark: string;
+  installApp: string;
+  installAppHint: string;
+  installIosHint: string;
+  installDone: string;
+  chartLegendLow: string;
+  chartLegendHigh: string;
+
   // Alerts & Disclaimer
   alertsHeading: string;
   errorRetry: string;
@@ -219,7 +258,6 @@ export type Translation = {
 
   // Footer
   sourceNote: string;
-  exportCsv: string;
   shareDone: string;
   downloadDone: string;
   shareFailed: string;
@@ -374,6 +412,48 @@ export const translations: Record<Language, Translation> = {
       ev_charger: { name: 'شحن السيارة الكهربائية', desc: 'شحن منزلي متوسط' },
     },
 
+    loadPresetLabel: 'خطة التشغيل المقترحة',
+    loadPresets: {
+      smart: { label: 'الذكية', desc: 'توزيع تلقائي يوازن بين الفائض الشمسي ومنع تزامن الأحمال' },
+      noon: { label: 'حول الذروة', desc: 'تجميع التشغيل في أقوى ساعات الإنتاج' },
+      morning: { label: 'صباحية', desc: 'تبدأ من أول إشعاع قوي قبل اشتداد الحرارة' },
+      evening: { label: 'مسائية', desc: 'بعد العصر — مناسبة لمن يعود للمنزل متأخراً' },
+      max: { label: 'أقصى توفير', desc: 'كل جهاز في أفضل ساعة له دون مراعاة التوزيع' },
+    },
+    loadCustomPreset: 'خطة مخصصة',
+    loadEditTimeLabel: 'وقت البدء',
+    loadAutoPick: 'اختيار أفضل وقت',
+    loadWhyTitle: 'لماذا هذا الوقت؟',
+    loadShareBtn: 'مشاركة الجدول كإنفوجرافيك',
+    loadShareModalTitle: 'معاينة إنفوجرافيك جدول الأحمال',
+    loadShareModalNote: 'ملصق عمودي 1080×1920 جاهز للإرسال على واتساب مع سبب اختيار كل وقت.',
+    loadPlanSummary: (covered, total, pct) => `التغطية الشمسية للخطة: ${covered} من ${total} kWh (${pct}%)`,
+    loadPlanGridNote: (kwh) => `يُسحب ${kwh} kWh من البطارية أو الشبكة`,
+    loadReasonFullSolar: 'الفائض الشمسي يغطي الجهاز بالكامل دون سحب من البطارية.',
+    loadReasonPartialSolar: (kwh) => `تغطية شمسية جيدة، والفارق ${kwh} kWh يُسحب من البطارية أو الشبكة.`,
+    loadReasonLowSurplus: (kwh) => `الفائض ضعيف في هذه الساعة؛ يحتاج ${kwh} kWh إضافية — جرّب وقتاً أقرب للظهيرة.`,
+    loadReasonPeak: (time) => `يتقاطع مع ذروة الإنتاج (${time}).`,
+    loadReasonStagger: (name) => `موزّع بعد «${name}» لتجنّب التحميل المتزامن على العاكس.`,
+    loadReasonHeat: (temp) => `حرارة السطح تصل ${temp}°، والتبكير يقلّل فقد الألواح الحراري.`,
+    loadReasonLate: 'بعد العصر يتراجع الإنتاج، لذا يُفضّل نقل الأحمال الثقيلة قبل 4 م.',
+    loadInfoTitle: 'خطة تشغيل الأحمال',
+    loadInfoSubtitle: 'جدول عائلي مبني على توقعات الشمس',
+    loadInfoTotal: 'إجمالي الأحمال',
+    loadInfoCovered: 'مغطى بالشمس',
+    loadInfoGrid: 'بطارية / شبكة',
+    loadInfoTimeline: 'الخط الزمني لليوم',
+    loadInfoWhy: 'لماذا هذه الأوقات؟',
+    loadInfoFooter: 'شارك الجدول مع أسرتك ليعرف الجميع وقت تشغيل كل جهاز',
+    loadInfoZeroGrid: 'كل الأحمال مغطاة تقريباً بالطاقة الشمسية — دون سحب من الشبكة',
+    themeToLight: 'الوضع النهاري',
+    themeToDark: 'الوضع الليلي',
+    installApp: 'تثبيت التطبيق',
+    installAppHint: 'ثبّت المساعد على جهازك ليعمل كتطبيق مستقل',
+    installIosHint: 'من Safari: زر المشاركة ← إضافة إلى الشاشة الرئيسية',
+    installDone: 'تم تثبيت التطبيق على جهازك.',
+    chartLegendLow: 'إنتاج منخفض',
+    chartLegendHigh: 'إنتاج مرتفع',
+
     alertsHeading: 'تنبيهات تغيّر التوقعات',
     errorRetry: 'إعادة المحاولة',
     fetchError: 'تعذر تحميل بيانات الطقس حالياً. تحقق من الإحداثيات أو أعد المحاولة.',
@@ -484,7 +564,6 @@ export const translations: Record<Language, Translation> = {
     noForecasts: 'لا توجد توقعات متاحة حالياً.',
 
     sourceNote: 'المصدر: Open‑Meteo Forecast API • بدون مفتاح API',
-    exportCsv: 'تصدير CSV',
     shareDone: 'تم تجهيز الإنفوجرافيك للمشاركة.',
     downloadDone: 'تم تنزيل الإنفوجرافيك العمودي (9:16) للهاتف.',
     shareFailed: 'تعذر إنشاء الإنفوجرافيك حالياً. حاول مرة أخرى.',
@@ -635,6 +714,48 @@ export const translations: Record<Language, Translation> = {
       ev_charger: { name: 'EV Charger', desc: 'Home Level 1/2 top-up' },
     },
 
+    loadPresetLabel: 'Suggested schedule',
+    loadPresets: {
+      smart: { label: 'Smart', desc: 'Auto-balanced to solar surplus while avoiding load clashes' },
+      noon: { label: 'Around peak', desc: 'Clusters loads in the strongest production hours' },
+      morning: { label: 'Morning', desc: 'Starts at first strong sun, before heat derating' },
+      evening: { label: 'Evening', desc: 'After 4 PM — handy if you are home late' },
+      max: { label: 'Max savings', desc: 'Each appliance at its own best hour, no staggering' },
+    },
+    loadCustomPreset: 'Custom plan',
+    loadEditTimeLabel: 'Start time',
+    loadAutoPick: 'Pick best time',
+    loadWhyTitle: 'Why this time?',
+    loadShareBtn: 'Share schedule infographic',
+    loadShareModalTitle: 'Load schedule infographic preview',
+    loadShareModalNote: '1080×1920 portrait poster ready for WhatsApp, including the reason behind each slot.',
+    loadPlanSummary: (covered, total, pct) => `Plan solar coverage: ${covered} of ${total} kWh (${pct}%)`,
+    loadPlanGridNote: (kwh) => `${kwh} kWh drawn from battery or grid`,
+    loadReasonFullSolar: 'Solar surplus covers this appliance fully — nothing pulled from the battery.',
+    loadReasonPartialSolar: (kwh) => `Good solar coverage; the remaining ${kwh} kWh comes from battery or grid.`,
+    loadReasonLowSurplus: (kwh) => `Surplus is thin at this hour; needs ${kwh} kWh extra — try closer to midday.`,
+    loadReasonPeak: (time) => `Overlaps the production peak (${time}).`,
+    loadReasonStagger: (name) => `Staggered after "${name}" to avoid overloading the inverter.`,
+    loadReasonHeat: (temp) => `Roof temperature reaches ${temp}°, an earlier start avoids heat losses.`,
+    loadReasonLate: 'After 4 PM production fades, so heavy loads are better moved earlier.',
+    loadInfoTitle: 'Household load schedule',
+    loadInfoSubtitle: 'A family plan built on the sun forecast',
+    loadInfoTotal: 'Total loads',
+    loadInfoCovered: 'Solar covered',
+    loadInfoGrid: 'Battery / grid',
+    loadInfoTimeline: 'Day timeline',
+    loadInfoWhy: 'Why these times?',
+    loadInfoFooter: 'Share this plan with your family so everyone knows when to run each appliance',
+    loadInfoZeroGrid: 'Almost every load is covered by solar — no grid draw needed',
+    themeToLight: 'Light mode',
+    themeToDark: 'Dark mode',
+    installApp: 'Install app',
+    installAppHint: 'Install the assistant to run it as a standalone app',
+    installIosHint: 'On Safari: Share → Add to Home Screen',
+    installDone: 'App installed on your device.',
+    chartLegendLow: 'Low output',
+    chartLegendHigh: 'High output',
+
     alertsHeading: 'Forecast Volatility Alerts',
     errorRetry: 'Retry',
     fetchError: 'Could not load weather data. Verify coordinates or try again.',
@@ -745,7 +866,6 @@ export const translations: Record<Language, Translation> = {
     noForecasts: 'No forecast data available.',
 
     sourceNote: 'Source: Open‑Meteo Forecast API • No API key needed',
-    exportCsv: 'Export CSV',
     shareDone: 'Infographic ready to share.',
     downloadDone: 'Vertical mobile infographic (9:16) downloaded.',
     shareFailed: 'Could not generate infographic right now. Please try again.',

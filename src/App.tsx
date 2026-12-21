@@ -15,6 +15,7 @@ import {
   Info,
   LocateFixed,
   MapPin,
+  Moon,
   PanelTop,
   RefreshCw,
   Save,
@@ -40,8 +41,26 @@ import {
   formatLocalizedLocation,
   translations,
 } from '@/i18n';
-import type { DaySummary, ForecastResponse, ForecastSnapshot, HourPoint, Language, SystemSettings } from '@/types';
+import type {
+  ApplianceId,
+  DaySummary,
+  ForecastResponse,
+  ForecastSnapshot,
+  HourPoint,
+  Language,
+  LoadPlanSource,
+  LoadPresetId,
+  LoadRecommendation,
+  SystemSettings,
+} from '@/types';
 import { createDailyInfographicBlob } from '@/utils/infographic';
+import { createLoadScheduleInfographicBlob } from '@/utils/loadInfographic';
+import { CLOUD_PALETTE, OUTPUT_PALETTE, cloudColor, outputColor } from '@/utils/chartColors';
+import {
+  bestStartFor,
+  buildPlannedLoads,
+  buildPresetStarts,
+} from '@/utils/loadPlanner';
 import {
   buildSummaries,
   computeLoadRecommendations,
@@ -58,11 +77,36 @@ import {
   SETTINGS_KEY,
 } from '@/utils/solarEngine';
 
-const csvValue = (value: string | number): string => `"${String(value).replace(/"/g, '""')}"`;
+type InstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+};
+
+const THEME_KEY = 'solar-report-theme-v1';
 const STALE_REFRESH_MS = 15 * 60 * 1000;
+
+const readStoredTheme = (): 'light' | 'dark' => {
+  try {
+    const stored = localStorage.getItem(THEME_KEY);
+    if (stored === 'light' || stored === 'dark') {
+      return stored;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+};
+
+const isIosDevice = (): boolean =>
+  /iphone|ipad|ipod/i.test(navigator.userAgent) && !('MSStream' in window);
 
 function App() {
   const [lang, setLang] = useState<Language>(readStoredLanguage);
+  const [theme, setTheme] = useState<'light' | 'dark'>(readStoredTheme);
+  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
+  const [isInstalled, setIsInstalled] = useState<boolean>(
+    () => window.matchMedia?.('(display-mode: standalone)').matches ?? false,
+  );
   const [settings, setSettings] = useState<SystemSettings>(readStoredSettings);
   const [draftSettings, setDraftSettings] = useState<SystemSettings>(readStoredSettings);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
@@ -80,6 +124,13 @@ function App() {
   const [infographicBlob, setInfographicBlob] = useState<Blob | null>(null);
   const [infographicUrl, setInfographicUrl] = useState<string>('');
   const [shareMessage, setShareMessage] = useState<string>('');
+
+  const [planSource, setPlanSource] = useState<LoadPlanSource>('smart');
+  const [manualStarts, setManualStarts] = useState<Partial<Record<ApplianceId, number>>>({});
+  const [isLoadShareOpen, setIsLoadShareOpen] = useState<boolean>(false);
+  const [isGeneratingLoadPlan, setIsGeneratingLoadPlan] = useState<boolean>(false);
+  const [loadPlanBlob, setLoadPlanBlob] = useState<Blob | null>(null);
+  const [loadPlanUrl, setLoadPlanUrl] = useState<string>('');
 
   const lastFetchTsRef = useRef<number>(0);
   const t = translations[lang];
@@ -99,6 +150,35 @@ function App() {
     }
   }, [lang, isRtl, t.documentTitle]);
 
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // ignore storage errors
+    }
+    const themeColor = theme === 'dark' ? '#0a1424' : '#0a4b91';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeColor);
+  }, [theme]);
+
+  useEffect(() => {
+    const onBeforeInstall = (event: Event): void => {
+      event.preventDefault();
+      setInstallPrompt(event as InstallPromptEvent);
+    };
+    const onInstalled = (): void => {
+      setIsInstalled(true);
+      setInstallPrompt(null);
+      setShareMessage(translations[lang].installDone);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstall);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, [lang]);
+
   // Clean up preview object URL when replaced or unmounted
   useEffect(() => {
     return () => {
@@ -107,6 +187,14 @@ function App() {
       }
     };
   }, [infographicUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (loadPlanUrl) {
+        URL.revokeObjectURL(loadPlanUrl);
+      }
+    };
+  }, [loadPlanUrl]);
 
   const loadForecast = useCallback(async (signal?: AbortSignal): Promise<void> => {
     setIsLoading(true);
@@ -202,6 +290,43 @@ function App() {
     [selectedDay, summaries, settings],
   );
 
+  const smartStarts = useMemo(() => {
+    const map: Partial<Record<ApplianceId, number>> = {};
+    loadPlan.items.forEach((item) => {
+      map[item.id] = item.startHourIndex;
+    });
+    return map;
+  }, [loadPlan]);
+
+  const effectiveStarts = useMemo<Partial<Record<ApplianceId, number>>>(
+    () => (planSource === 'custom' || !selectedDay
+      ? manualStarts
+      : buildPresetStarts(selectedDay, planSource, smartStarts)),
+    [planSource, manualStarts, selectedDay, smartStarts],
+  );
+
+  const plannedLoads = useMemo(
+    () => buildPlannedLoads(selectedDay, effectiveStarts, t),
+    [selectedDay, effectiveStarts, t],
+  );
+
+  const posterRecommendations = useMemo<LoadRecommendation[]>(
+    () => plannedLoads.map((load) => ({
+      id: load.id,
+      powerKw: load.powerKw,
+      durationHours: load.durationHours,
+      requiredKwh: load.requiredKwh,
+      status: load.status,
+      startLabel: load.startLabel,
+      endLabel: load.endLabel,
+      startHourIndex: load.startHourIndex,
+      solarCoveragePct: load.solarCoveragePct,
+      estimatedSurplusKwh: load.coveredKwh,
+      gridOrBatteryNeededKwh: load.gridKwh,
+    })),
+    [plannedLoads],
+  );
+
   const forecastAlerts = useMemo(
     () => detectForecastAlerts(selectedDay, summaries, previousSnapshot, settings),
     [selectedDay, summaries, previousSnapshot, settings],
@@ -229,11 +354,15 @@ function App() {
 
     return selectedDay.hours.map((hour, index) => {
       const value = metricValue(hour);
+      const ratio = maxValue > 0 ? Math.min(1, Math.max(0, value / maxValue)) : 0;
       return {
         ...hour,
         value,
+        ratio,
+        color: selectedMode === 'cloud' ? cloudColor(ratio) : outputColor(ratio),
         x: selectedDay.hours.length > 1 ? (index / (selectedDay.hours.length - 1)) * 100 : 50,
         y: 88 - (value / maxValue) * 70,
+        cloudY: 88 - (Math.min(100, Math.max(0, hour.cloudCover)) / 100) * 70,
       };
     });
   }, [selectedDay, selectedMode]);
@@ -264,8 +393,61 @@ function App() {
 
   const chartLine = chartPoints.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ');
   const chartArea = chartPoints.length > 1 ? `${chartLine} L 100 94 L 0 94 Z` : '';
+  const chartSegments = chartPoints.slice(1).map((point, index) => {
+    const previous = chartPoints[index];
+    const ratio = (previous.ratio + point.ratio) / 2;
+    return {
+      x1: previous.x,
+      y1: previous.y,
+      x2: point.x,
+      y2: point.y,
+      color: selectedMode === 'cloud' ? cloudColor(ratio) : outputColor(ratio),
+    };
+  });
+  const cloudLine = chartPoints.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.cloudY}`).join(' ');
+  const peakRatio = chartPoints.reduce((best, point) => Math.max(best, point.ratio), 0);
+  const areaColor = selectedMode === 'cloud' ? cloudColor(peakRatio) : outputColor(peakRatio);
+  const legendColors = selectedMode === 'cloud' ? CLOUD_PALETTE : OUTPUT_PALETTE;
   const currentPoint = hoveredHour === null ? null : chartPoints[hoveredHour];
   const displayDate = formatDisplayDate(new Date(), lang);
+
+  const toggleTheme = (): void => {
+    setTheme((current) => (current === 'dark' ? 'light' : 'dark'));
+  };
+
+  const handleInstall = async (): Promise<void> => {
+    if (installPrompt) {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      if (choice.outcome === 'accepted') {
+        setIsInstalled(true);
+        setShareMessage(t.installDone);
+      }
+      setInstallPrompt(null);
+      return;
+    }
+    setShareMessage(isIosDevice() ? t.installIosHint : t.installAppHint);
+  };
+
+  const applyPreset = (preset: LoadPresetId): void => {
+    setPlanSource(preset);
+    setManualStarts({});
+  };
+
+  const changeStart = (id: ApplianceId, index: number): void => {
+    setManualStarts((current) => ({
+      ...(planSource === 'custom' ? current : effectiveStarts),
+      [id]: index,
+    }));
+    setPlanSource('custom');
+  };
+
+  const autoPickStart = (id: ApplianceId): void => {
+    if (!selectedDay) {
+      return;
+    }
+    changeStart(id, bestStartFor(selectedDay, id));
+  };
 
   const toggleLanguage = (): void => {
     setLang((current) => (current === 'ar' ? 'en' : 'ar'));
@@ -357,7 +539,7 @@ function App() {
     setIsGeneratingInfographic(true);
     setShareMessage('');
     try {
-      const blob = await createDailyInfographicBlob(settings, selectedDay, loadPlan.items, lang);
+      const blob = await createDailyInfographicBlob(settings, selectedDay, posterRecommendations, lang);
       if (!blob) {
         throw new Error(t.shareFailed);
       }
@@ -418,36 +600,71 @@ function App() {
     downloadInfographic();
   };
 
-  const exportReport = (): void => {
-    const rows = [
-      [t.locationNameLabel, localizedLocation],
-      [t.latitudeLabel, settings.latitude],
-      [t.longitudeLabel, settings.longitude],
-      [t.panelCountLabel, settings.panelCount],
-      [t.panelWattageLabel, settings.panelWattage],
-      [t.batteryInputLabel, settings.batteryCapacity],
-      [t.baseLoadInputLabel, settings.baseLoadKw],
-      [t.tiltLabel, settings.tilt],
-      [t.azimuthLabel, settings.azimuth],
-      [],
-      [t.colDay, t.high, t.low, t.colCloud, t.tiltedIrradiance, `${t.colEnergy} (kWh)`, t.colRain, t.colWind],
-      ...summaries.map((day) => [
-        day.label,
-        day.maxTemperature,
-        day.minTemperature,
-        `${day.avgCloudCover}%`,
-        `${day.avgIrradiance} W/m²`,
-        day.energy.toFixed(3),
-        `${day.rainProbability}%`,
-        `${day.windSpeed} ${t.windUnit}`,
-      ]),
-    ];
-    const csv = `\uFEFF${rows.map((row) => row.map(csvValue).join(',')).join('\n')}`;
+  const openLoadPlanPreview = async (): Promise<void> => {
+    if (!selectedDay || plannedLoads.length === 0) {
+      return;
+    }
+    setIsLoadShareOpen(true);
+    setIsGeneratingLoadPlan(true);
+    setShareMessage('');
+    try {
+      const blob = await createLoadScheduleInfographicBlob(settings, selectedDay, plannedLoads, planSource, lang);
+      if (!blob) {
+        throw new Error(t.shareFailed);
+      }
+      setLoadPlanBlob(blob);
+      setLoadPlanUrl((oldUrl) => {
+        if (oldUrl) {
+          URL.revokeObjectURL(oldUrl);
+        }
+        return URL.createObjectURL(blob);
+      });
+    } catch {
+      setShareMessage(t.shareFailed);
+    } finally {
+      setIsGeneratingLoadPlan(false);
+    }
+  };
+
+  const downloadLoadPlan = (): void => {
+    if (!loadPlanBlob || !selectedDay) {
+      return;
+    }
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    link.download = `solar-report-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.href = URL.createObjectURL(loadPlanBlob);
+    link.download = `solar-load-plan-${selectedDay.date}-${lang}.png`;
+    document.body.appendChild(link);
     link.click();
+    link.remove();
     URL.revokeObjectURL(link.href);
+    setShareMessage(t.downloadDone);
+  };
+
+  const shareLoadPlanFile = async (): Promise<void> => {
+    if (!loadPlanBlob || !selectedDay) {
+      return;
+    }
+    const file = new File([loadPlanBlob], `solar-load-plan-${selectedDay.date}-${lang}.png`, { type: 'image/png' });
+    const canShareFile = typeof navigator.share === 'function'
+      && typeof navigator.canShare === 'function'
+      && navigator.canShare({ files: [file] });
+
+    if (canShareFile) {
+      try {
+        await navigator.share({
+          title: t.loadInfoTitle,
+          text: `${localizedLocation} • ${selectedDay.label}`,
+          files: [file],
+        });
+        setShareMessage(t.shareDone);
+        return;
+      } catch (error: unknown) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+    downloadLoadPlan();
   };
 
   const scrollToEmergency = (): void => {
@@ -492,6 +709,28 @@ function App() {
               <Globe size={15} />
               <span>{t.langSwitch}</span>
             </button>
+            <button
+              className="icon-button theme-toggle"
+              type="button"
+              id="btn-toggle-theme"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? t.themeToLight : t.themeToDark}
+              title={theme === 'dark' ? t.themeToLight : t.themeToDark}
+            >
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+            {(installPrompt || (!isInstalled && isIosDevice())) && (
+              <button
+                className="install-button"
+                type="button"
+                id="btn-install-app"
+                onClick={() => void handleInstall()}
+                title={isIosDevice() && !installPrompt ? t.installIosHint : t.installAppHint}
+              >
+                <Download size={15} />
+                <span>{t.installApp}</span>
+              </button>
+            )}
             <button
               className="share-button"
               type="button"
@@ -710,27 +949,53 @@ function App() {
                   <svg className="solar-chart" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={t.chartTitle}>
                     <defs>
                       <linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1">
-                        <stop offset="0" stopColor={selectedMode === 'cloud' ? '#64748b' : '#f6b739'} stopOpacity=".42" />
-                        <stop offset="1" stopColor={selectedMode === 'cloud' ? '#64748b' : '#f6b739'} stopOpacity=".04" />
-                      </linearGradient>
-                      <linearGradient id="chartLine" x1="0" x2="1">
-                        <stop offset="0" stopColor={selectedMode === 'cloud' ? '#334155' : '#0b74b8'} />
-                        <stop offset=".55" stopColor={selectedMode === 'cloud' ? '#0d83c7' : '#f4ad24'} />
-                        <stop offset="1" stopColor={selectedMode === 'cloud' ? '#475569' : '#0b74b8'} />
+                        <stop offset="0" stopColor={areaColor} stopOpacity=".38" />
+                        <stop offset=".55" stopColor={areaColor} stopOpacity=".14" />
+                        <stop offset="1" stopColor={areaColor} stopOpacity=".02" />
                       </linearGradient>
                     </defs>
                     <line x1="0" y1="18" x2="100" y2="18" className="grid-line" />
                     <line x1="0" y1="53" x2="100" y2="53" className="grid-line" />
                     <line x1="0" y1="88" x2="100" y2="88" className="grid-line" />
                     {chartArea && <path d={chartArea} fill="url(#chartFill)" />}
-                    {chartLine && <path d={chartLine} fill="none" stroke="url(#chartLine)" strokeWidth="1.8" vectorEffect="non-scaling-stroke" />}
+                    {selectedMode !== 'cloud' && cloudLine && (
+                      <path d={cloudLine} className="cloud-line" fill="none" vectorEffect="non-scaling-stroke" />
+                    )}
+                    {chartSegments.map((segment, index) => (
+                      <line
+                        key={`glow-${index}`}
+                        x1={segment.x1}
+                        y1={segment.y1}
+                        x2={segment.x2}
+                        y2={segment.y2}
+                        stroke={segment.color}
+                        strokeWidth="5"
+                        strokeOpacity=".14"
+                        strokeLinecap="round"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    ))}
+                    {chartSegments.map((segment, index) => (
+                      <line
+                        key={`seg-${index}`}
+                        x1={segment.x1}
+                        y1={segment.y1}
+                        x2={segment.x2}
+                        y2={segment.y2}
+                        stroke={segment.color}
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    ))}
                     {chartPoints.map((point, index) => (
                       <circle
                         key={point.time}
                         cx={point.x}
                         cy={point.y}
-                        r={hoveredHour === index ? 3.2 : 2.1}
+                        r={hoveredHour === index ? 3.4 : 2.2}
                         className={hoveredHour === index ? 'chart-point active' : 'chart-point'}
+                        style={{ stroke: point.color }}
                         onMouseEnter={() => setHoveredHour(index)}
                         onFocus={() => setHoveredHour(index)}
                         tabIndex={0}
@@ -738,6 +1003,14 @@ function App() {
                       />
                     ))}
                   </svg>
+                  <div className="chart-legend" aria-hidden="true">
+                    <span>{selectedMode === 'cloud' ? '0%' : t.chartLegendLow}</span>
+                    <i style={{ background: `linear-gradient(90deg, ${legendColors.join(', ')})` }} />
+                    <span>{selectedMode === 'cloud' ? '100%' : t.chartLegendHigh}</span>
+                    {selectedMode !== 'cloud' && (
+                      <span className="legend-cloud"><i /> {t.modeCloud}</span>
+                    )}
+                  </div>
                   <div className="chart-x-labels">
                     {chartPoints.filter((_point, index) => index % 3 === 0 || index === chartPoints.length - 1).map((point) => (
                       <span key={point.time}>{point.shortLabel}</span>
@@ -782,16 +1055,21 @@ function App() {
 
         <SmartLoadAdvisor
           t={t}
-          lang={lang}
           selectedDay={selectedDay}
           mood={loadPlan.mood}
           bestAlternative={loadPlan.bestAlternative}
           bestAlternativeGainPct={loadPlan.bestAlternativeGainPct}
-          items={loadPlan.items}
           baseLoadKw={settings.baseLoadKw}
           onBaseLoadChange={handleBaseLoadQuickChange}
           onSelectDate={(date) => { setSelectedDate(date); setHoveredHour(null); }}
           isLoading={isLoading}
+          loads={plannedLoads}
+          planSource={planSource}
+          onApplyPreset={applyPreset}
+          onChangeStart={changeStart}
+          onAutoPick={autoPickStart}
+          onShare={() => void openLoadPlanPreview()}
+          isSharing={isGeneratingLoadPlan}
         />
 
         <section className="system-strip card">
@@ -913,9 +1191,14 @@ function App() {
               <Smartphone size={14} />
               <span>{t.exportInfographic}</span>
             </button>
-            <button type="button" className="download-button" onClick={exportReport}>
-              <Download size={15} />
-              <span>{t.exportCsv}</span>
+            <button
+              type="button"
+              className="share-button footer-share"
+              onClick={() => void openLoadPlanPreview()}
+              disabled={isLoading || plannedLoads.length === 0}
+            >
+              <Share2 size={14} />
+              <span>{t.loadShareBtn}</span>
             </button>
           </div>
         </footer>
@@ -959,6 +1242,52 @@ function App() {
                   <Download size={15} /> {t.infographicDownloadBtn}
                 </button>
                 <button className="save-button" type="button" onClick={() => void shareInfographicFile()} disabled={isGeneratingInfographic || !infographicBlob}>
+                  <Share2 size={15} /> {t.infographicShareBtn}
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* Load Schedule Infographic Modal */}
+      {isLoadShareOpen && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setIsLoadShareOpen(false); }}
+        >
+          <section className="infographic-modal" role="dialog" aria-modal="true" aria-labelledby="load-modal-title">
+            <div className="modal-header">
+              <div>
+                <p className="section-kicker">{t.infographicModalKicker}</p>
+                <h2 id="load-modal-title">{t.loadShareModalTitle}</h2>
+              </div>
+              <button className="modal-close" type="button" aria-label={t.closePreviewAria} onClick={() => setIsLoadShareOpen(false)}>
+                <X size={19} />
+              </button>
+            </div>
+
+            <div className="infographic-preview-body">
+              <p className="infographic-note">{t.loadShareModalNote}</p>
+              <div className="phone-frame">
+                {isGeneratingLoadPlan ? (
+                  <div className="infographic-loading">{t.infographicLoading}</div>
+                ) : loadPlanUrl ? (
+                  <img src={loadPlanUrl} alt={t.loadInfoTitle} className="infographic-image" />
+                ) : (
+                  <div className="infographic-loading">{t.shareFailed}</div>
+                )}
+              </div>
+            </div>
+
+            <div className="modal-footer infographic-footer">
+              <span className="share-feedback" role="status">{shareMessage}</span>
+              <div>
+                <button className="cancel-button" type="button" onClick={downloadLoadPlan} disabled={isGeneratingLoadPlan || !loadPlanBlob}>
+                  <Download size={15} /> {t.infographicDownloadBtn}
+                </button>
+                <button className="save-button" type="button" onClick={() => void shareLoadPlanFile()} disabled={isGeneratingLoadPlan || !loadPlanBlob}>
                   <Share2 size={15} /> {t.infographicShareBtn}
                 </button>
               </div>

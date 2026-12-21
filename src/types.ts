@@ -96,6 +96,27 @@ export type LoadRecommendation = {
   deferGainPct?: number;
 };
 
+export type LoadPresetId = 'smart' | 'morning' | 'noon' | 'evening' | 'max';
+
+export type LoadPlanSource = LoadPresetId | 'custom';
+
+export type PlannedLoad = {
+  id: ApplianceId;
+  powerKw: number;
+  durationHours: number;
+  startHourIndex: number;
+  endHourIndex: number;
+  startLabel: string;
+  endLabel: string;
+  requiredKwh: number;
+  coveredKwh: number;
+  gridKwh: number;
+  solarCoveragePct: number;
+  status: LoadStatus;
+  overlapPeak: boolean;
+  reasons: string[];
+};
+
 export type ForecastAlertSeverity = 'high' | 'medium' | 'info';
 export type ForecastAlertKind = 'snapshot_shift' | 'day_drop' | 'cloud_swing' | 'weather_risk' | 'heat_derating';
 
