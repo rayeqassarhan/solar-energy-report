@@ -6,6 +6,11 @@ import { fileURLToPath, URL } from 'node:url';
 export default defineConfig({
   base: './',
   plugins: [react()],
+  server: {
+    host: true,
+    port: 12000,
+    allowedHosts: true,
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
