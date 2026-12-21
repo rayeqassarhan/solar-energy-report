@@ -1,0 +1,126 @@
+export type Language = 'ar' | 'en';
+
+export type ForecastResponse = {
+  timezone: string;
+  hourly: {
+    time: string[];
+    temperature_2m: number[];
+    global_tilted_irradiance?: Array<number | null>;
+    precipitation_probability?: Array<number | null>;
+    wind_speed_10m?: Array<number | null>;
+    cloud_cover?: Array<number | null>;
+  };
+  daily: {
+    time: string[];
+    sunrise: string[];
+    sunset: string[];
+    temperature_2m_max: number[];
+    temperature_2m_min: number[];
+    precipitation_probability_max?: Array<number | null>;
+    wind_speed_10m_max?: Array<number | null>;
+  };
+};
+
+export type HourPoint = {
+  time: string;
+  hourOfDay: number;
+  label: string;
+  shortLabel: string;
+  temperature: number;
+  irradiance: number;
+  cloudCover: number;
+  energy: number;
+  surplus: number;
+  rainProbability: number;
+  windSpeed: number;
+};
+
+export type CloudImpactLevel = 'optimal' | 'moderate' | 'heavy';
+
+export type DaySummary = {
+  date: string;
+  label: string;
+  shortLabel: string;
+  weekdayShort: string;
+  maxTemperature: number;
+  minTemperature: number;
+  sunrise: string;
+  sunset: string;
+  rainProbability: number;
+  windSpeed: number;
+  energy: number;
+  peakHour: string;
+  peakEnergy: number;
+  avgCloudCover: number;
+  avgIrradiance: number;
+  peakIrradiance: number;
+  tempDeratingPct: number;
+  cloudImpactLevel: CloudImpactLevel;
+  errorMarginPct: number;
+  surplusTotal: number;
+  hours: HourPoint[];
+};
+
+export type SystemSettings = {
+  locationName: string;
+  latitude: number;
+  longitude: number;
+  panelCount: number;
+  panelWattage: number;
+  batteryCapacity: number;
+  baseLoadKw: number;
+  tilt: number;
+  azimuth: number;
+  performanceRatio: number;
+  temperatureCoefficient: number;
+};
+
+export type ApplianceId = 'washer' | 'dishwasher' | 'water_heater' | 'ev_charger';
+
+export type LoadStatus = 'optimal' | 'partial' | 'defer';
+
+export type LoadRecommendation = {
+  id: ApplianceId;
+  powerKw: number;
+  durationHours: number;
+  requiredKwh: number;
+  status: LoadStatus;
+  startLabel: string;
+  endLabel: string;
+  startHourIndex: number;
+  solarCoveragePct: number;
+  estimatedSurplusKwh: number;
+  gridOrBatteryNeededKwh: number;
+  deferToDate?: string;
+  deferToLabel?: string;
+  deferGainPct?: number;
+};
+
+export type ForecastAlertSeverity = 'high' | 'medium' | 'info';
+export type ForecastAlertKind = 'snapshot_shift' | 'day_drop' | 'cloud_swing' | 'weather_risk' | 'heat_derating';
+
+export type ForecastAlert = {
+  id: string;
+  kind: ForecastAlertKind;
+  severity: ForecastAlertSeverity;
+  deltaPct?: number;
+  value?: number;
+  date?: string;
+  timeLabel?: string;
+};
+
+export type ForecastSnapshot = {
+  savedAt: string;
+  latitude: number;
+  longitude: number;
+  dailyEnergy: Record<string, number>;
+};
+
+export type EmergencyScenario = 'low_battery' | 'cloud_drop' | 'grid_outage';
+
+export type EmergencyDevice = {
+  id: string;
+  powerKw: number;
+  essential: boolean;
+  priority: number; // higher = shed earlier when non-essential
+};

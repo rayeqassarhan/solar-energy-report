@@ -1,0 +1,802 @@
+import type { ApplianceId, CloudImpactLevel, EmergencyScenario, ForecastAlert, Language } from '@/types';
+
+export const DEFAULT_LOCATIONS: Record<Language, string> = {
+  ar: 'المفرق، الأردن',
+  en: 'Al-Mafraq, Jordan',
+};
+
+export const isDefaultLocationName = (name: string): boolean => {
+  const normalized = name.trim().toLowerCase();
+  return normalized === 'المفرق، الأردن' || normalized === 'al-mafraq, jordan' || normalized === 'custom location' || normalized === 'موقع مخصص';
+};
+
+export const formatLocalizedLocation = (name: string, lang: Language): string => {
+  if (name.trim() === 'المفرق، الأردن' || name.trim().toLowerCase() === 'al-mafraq, jordan') {
+    return DEFAULT_LOCATIONS[lang];
+  }
+  if (name.trim() === 'موقع مخصص' || name.trim().toLowerCase() === 'custom location') {
+    return lang === 'ar' ? 'موقع مخصص' : 'Custom Location';
+  }
+  return name;
+};
+
+export const localeForLang = (lang: Language): string => (lang === 'ar' ? 'ar-JO' : 'en-US');
+
+export const formatHour = (time: string, lang: Language): string => {
+  const hour = Number(time.slice(11, 13));
+  const minute = time.slice(14, 16);
+  const h12 = hour % 12 || 12;
+  if (lang === 'ar') {
+    return `${h12}:${minute} ${hour >= 12 ? 'م' : 'ص'}`;
+  }
+  return `${h12}:${minute} ${hour >= 12 ? 'PM' : 'AM'}`;
+};
+
+export const formatHourCompact = (time: string, lang: Language): string => {
+  const hour = Number(time.slice(11, 13));
+  const h12 = hour % 12 || 12;
+  if (lang === 'ar') {
+    return `${h12}${hour >= 12 ? 'م' : 'ص'}`;
+  }
+  return `${h12}${hour >= 12 ? 'p' : 'a'}`;
+};
+
+export const formatDate = (date: string, weekday: 'long' | 'short', lang: Language): string =>
+  new Intl.DateTimeFormat(localeForLang(lang), { weekday, day: 'numeric', month: 'short' }).format(
+    new Date(`${date}T12:00:00`),
+  );
+
+export const formatWeekdayShort = (date: string, lang: Language): string =>
+  new Intl.DateTimeFormat(localeForLang(lang), { weekday: 'short' }).format(new Date(`${date}T12:00:00`));
+
+export const formatTime = (time: string, lang: Language): string => {
+  const [hourPart, minute] = time.slice(11, 16).split(':');
+  const hour = Number(hourPart);
+  const h12 = hour % 12 || 12;
+  if (lang === 'ar') {
+    return `${h12}:${minute} ${hour >= 12 ? 'م' : 'ص'}`;
+  }
+  return `${h12}:${minute} ${hour >= 12 ? 'PM' : 'AM'}`;
+};
+
+export const formatClock = (date: Date, lang: Language): string =>
+  date.toLocaleTimeString(localeForLang(lang), { hour: '2-digit', minute: '2-digit' });
+
+export const formatDisplayDate = (date: Date, lang: Language): string =>
+  new Intl.DateTimeFormat(localeForLang(lang), { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+
+export type Translation = {
+  documentTitle: string;
+  brandEyebrow: string;
+  brandTitle: string;
+  saasBadge: string;
+  autoSyncLabel: string;
+  langSwitch: string;
+  shareReport: string;
+  exportInfographic: string;
+  preparing: string;
+  openSettingsAria: string;
+  emergencyQuickBtn: string;
+
+  heroKicker: string;
+  heroTitle: string;
+  heroCopy: string;
+  liveUpdatedPrefix: string;
+
+  peakEnergyTitle: string;
+  ofCapacity: string;
+  bestExpectedDay: string;
+  calculating: string;
+  kwhUnit: string;
+  kwhLong: string;
+  kwUnit: string;
+
+  temperatureTitle: string;
+  high: string;
+  low: string;
+  sunrise: string;
+  sunset: string;
+
+  weatherImpactTitle: string;
+  cloudCover: string;
+  tiltedIrradiance: string;
+  peakIrradiance: string;
+  rainChance: string;
+  windSpeed: string;
+  windUnit: string;
+  heatDerating: string;
+  cloudImpact: Record<CloudImpactLevel, { label: string; desc: string }>;
+
+  chartTitle: string;
+  chartSubtitle: string;
+  modeEnergy: string;
+  modeIrradiance: string;
+  modeCloud: string;
+  selectDayAria: string;
+  chartLoading: string;
+  noHourlyData: string;
+  chartExpectedToday: string;
+  peakWindowText: (start: string, end: string) => string;
+  peakOutputLabel: (time: string, value: string) => string;
+  tooltipIrradiance: (val: number) => string;
+  tooltipCloud: (val: number) => string;
+  tooltipTemp: (val: number) => string;
+
+  systemSettingsLabel: string;
+  systemSummary: (count: number, watt: number, kwp: string) => string;
+  batteryCapacityLabel: string;
+  baseLoadLabel: string;
+  total7Days: string;
+  dailyAverage: string;
+  customize: string;
+
+  // Smart Load Advisor
+  advisorTitle: string;
+  advisorSubtitle: string;
+  advisorSurplusLabel: string;
+  advisorBaseLoadAdjust: string;
+  advisorMoodOptimal: string;
+  advisorMoodBalanced: string;
+  advisorMoodWeak: string;
+  advisorWeakHint: (bestDay: string, gainPct: number) => string;
+  advisorSwitchBestDay: string;
+  statusOptimal: string;
+  statusPartial: string;
+  statusDefer: string;
+  solarCoverage: string;
+  recommendedWindow: string;
+  deferAdvice: (dayLabel: string) => string;
+  deferGeneral: string;
+  optimalAdvice: string;
+  partialAdvice: (needed: string) => string;
+  appliances: Record<ApplianceId, { name: string; desc: string }>;
+
+  // Alerts & Disclaimer
+  alertsHeading: string;
+  errorRetry: string;
+  fetchError: string;
+  serviceError: string;
+  incompleteError: string;
+  geoUnsupported: string;
+  geoDenied: string;
+  invalidSettings: string;
+  storageError: string;
+  alertText: (alert: ForecastAlert, dayLabel?: string) => { title: string; body: string };
+
+  disclaimerTitle: string;
+  disclaimerMarginLabel: string;
+  disclaimerBody: (margin: number) => string;
+  disclaimerConfidenceHigh: string;
+  disclaimerConfidenceMedium: string;
+  disclaimerConfidenceLow: string;
+
+  // Emergency Simulator
+  emergencyTitle: string;
+  emergencySubtitle: string;
+  emergencyStartBtn: string;
+  emergencyResetBtn: string;
+  emergencyActiveBadge: string;
+  emergencyStandbyBadge: string;
+  emergencyScenarioLabel: string;
+  emergencyScenarios: Record<EmergencyScenario, { label: string; desc: string; startSoc: number; sunFactor: number }>;
+  emergencyBatterySoc: string;
+  emergencyPowerSaved: string;
+  emergencyActiveLoad: string;
+  emergencyEstRuntime: string;
+  emergencyHoursUnit: string;
+  emergencyEssentialGroup: string;
+  emergencyNonEssentialGroup: string;
+  emergencyShedBadge: string;
+  emergencyProtectedBadge: string;
+  emergencyManualOn: string;
+  emergencyLogTitle: string;
+  emergencyIdleHint: string;
+  emergencyDevices: Record<string, string>;
+  emergencyLogEvents: {
+    triggered: (scenario: string, soc: number) => string;
+    shedding: (name: string, kw: string) => string;
+    stabilized: (saved: string, runtime: string) => string;
+    manualToggleOn: (name: string) => string;
+    manualToggleOff: (name: string) => string;
+    reset: string;
+  };
+
+  // Forecast Table
+  forecastTitle: string;
+  forecastSubtitle: string;
+  refreshBtn: string;
+  colDay: string;
+  colTemp: string;
+  colCloud: string;
+  colIrradiance: string;
+  colEnergy: string;
+  colRain: string;
+  colWind: string;
+  todayBadge: string;
+  upcomingBadge: string;
+  tableLoading: string;
+  noForecasts: string;
+
+  // Footer
+  sourceNote: string;
+  exportCsv: string;
+  shareDone: string;
+  downloadDone: string;
+  shareFailed: string;
+
+  // Infographic Modal & Canvas
+  infographicModalKicker: string;
+  infographicModalTitle: string;
+  infographicModalNote: string;
+  infographicDownloadBtn: string;
+  infographicShareBtn: string;
+  infographicLoading: string;
+  infographicHeaderEyebrow: string;
+  infographicDailyReport: string;
+  infographicGeneratedAt: string;
+  infographicCloudLabel: string;
+  infographicIrradianceLabel: string;
+  infographicRainLabel: string;
+  infographicWindLabel: string;
+  infographicChartTitle: string;
+  infographicLoadsTitle: string;
+  infographicSystemFooter: (count: number, watt: number, kwp: string, battery: number) => string;
+  infographicSourceFooter: string;
+  infographicErrorNote: (margin: number) => string;
+  infographicDeferBadge: string;
+  infographicBestBadge: string;
+
+  // Settings modal
+  settingsKicker: string;
+  settingsTitle: string;
+  closeSettingsAria: string;
+  locationSection: string;
+  locationMapHint: string;
+  locationNameLabel: string;
+  locationNamePlaceholder: string;
+  latitudeLabel: string;
+  longitudeLabel: string;
+  mapAriaLabel: string;
+  useCurrentLocation: string;
+  systemSection: string;
+  systemSectionHint: string;
+  panelCountLabel: string;
+  panelWattageLabel: string;
+  batteryInputLabel: string;
+  baseLoadInputLabel: string;
+  baseLoadHelp: string;
+  tiltLabel: string;
+  optimalForLocation: string;
+  azimuthLabel: string;
+  azimuthHelp: string;
+  prLabel: string;
+  tempCoeffLabel: string;
+  tempCoeffHelp: string;
+  storageNote: string;
+  resetDefaults: string;
+  cancel: string;
+  saveAndUpdate: string;
+};
+
+export const translations: Record<Language, Translation> = {
+  ar: {
+    documentTitle: 'مساعد الطاقة الشمسية الذكي | Solar SaaS',
+    brandEyebrow: 'SOLAR AI ASSISTANT • SAAS',
+    brandTitle: 'مساعد الطاقة الشمسية الذكي',
+    saasBadge: 'سحابي',
+    autoSyncLabel: 'تحديث تلقائي نشط',
+    langSwitch: 'EN',
+    shareReport: 'مشاركة',
+    exportInfographic: 'تصدير إنفوجرافيك اليوم',
+    preparing: 'جاري التجهيز...',
+    openSettingsAria: 'فتح إعدادات المنظومة',
+    emergencyQuickBtn: 'محاكاة طوارئ',
+
+    heroKicker: 'تحليل سحابي فوري لإنتاج منظومتك وإدارة الأحمال',
+    heroTitle: 'تقرير الطاقة والمساعد اليومي',
+    heroCopy: 'يتحدث تلقائياً عند الفتح ليعرض توقعات الإشعاع، الغطاء السحابي، وأفضل أوقات التشغيل للأجهزة الثقيلة.',
+    liveUpdatedPrefix: 'آخر مزامنة:',
+
+    peakEnergyTitle: 'ذروة الطاقة الشمسية',
+    ofCapacity: 'من السعة',
+    bestExpectedDay: 'أفضل يوم متوقع',
+    calculating: 'جاري الحساب...',
+    kwhUnit: 'kWh',
+    kwhLong: 'كيلوواط ساعة',
+    kwUnit: 'kW',
+
+    temperatureTitle: 'درجة الحرارة والشروق',
+    high: 'العظمى',
+    low: 'الصغرى',
+    sunrise: 'الشروق',
+    sunset: 'الغروب',
+
+    weatherImpactTitle: 'مؤشر الطقس والإشعاع',
+    cloudCover: 'الغطاء السحابي',
+    tiltedIrradiance: 'متوسط الإشعاع المائل',
+    peakIrradiance: 'الذروة',
+    rainChance: 'احتمال الأمطار',
+    windSpeed: 'سرعة الرياح',
+    windUnit: 'كم/س',
+    heatDerating: 'فقد الحرارة',
+    cloudImpact: {
+      optimal: { label: 'أداء مثالي', desc: 'سماء صافية وتأثير سحابي ضئيل على الإنتاج' },
+      moderate: { label: 'تأثير متوسط', desc: 'غيوم متفرقة قد تقلل الإنتاج مؤقتاً خلال النهار' },
+      heavy: { label: 'تأثير مرتفع', desc: 'غطاء سحابي كثيف يخفض الإشعاع؛ راقب الأحمال الثقيلة' },
+    },
+
+    chartTitle: 'منحنى الإنتاج والإشعاع والغيوم',
+    chartSubtitle: 'مقارنة الإنتاج المتوقع والإشعاع الشمسي وتأثير الغطاء السحابي بالساعة',
+    modeEnergy: 'الإنتاج kWh',
+    modeIrradiance: 'الإشعاع W/m²',
+    modeCloud: 'الغيوم %',
+    selectDayAria: 'اختيار اليوم',
+    chartLoading: 'جاري جلب البيانات السحابية من Open‑Meteo...',
+    noHourlyData: 'لا توجد بيانات ساعية لهذا اليوم.',
+    chartExpectedToday: 'إجمالي اليوم المحدد',
+    peakWindowText: (start, end) => `النافذة الشمسية: ${start} – ${end}`,
+    peakOutputLabel: (time, value) => `أعلى ذروة عند ${time} (${value} kWh)`,
+    tooltipIrradiance: (val) => `${Math.round(val)} W/m² إشعاع`,
+    tooltipCloud: (val) => `${Math.round(val)}% غيوم`,
+    tooltipTemp: (val) => `${Math.round(val)}° حرارة`,
+
+    systemSettingsLabel: 'إعدادات المنظومة',
+    systemSummary: (count, watt, kwp) => `${count} لوح × ${watt} واط = ${kwp} كيلوواط`,
+    batteryCapacityLabel: 'سعة البطارية',
+    baseLoadLabel: 'الحمل الأساسي',
+    total7Days: 'إجمالي 7 أيام',
+    dailyAverage: 'متوسط اليوم',
+    customize: 'تخصيص',
+
+    advisorTitle: 'إدارة الأحمال الذكية',
+    advisorSubtitle: 'خوارزمية جدولة تقترح أنسب وقت لتشغيل الأحمال الثقيلة بناءً على فائض الطاقة المتوقع',
+    advisorSurplusLabel: 'فائض اليوم المتاح',
+    advisorBaseLoadAdjust: 'الحمل الأساسي للمنزل (kW)',
+    advisorMoodOptimal: 'يوم ممتاز لتشغيل الأحمال الثقيلة بكفاءة شمسية عالية',
+    advisorMoodBalanced: 'فائض متوسط — وزّع تشغيل الأجهزة حول ساعات الذروة',
+    advisorMoodWeak: 'إنتاجية ضعيفة متوقعة — يُنصح بتأجيل الأحمال الثقيلة لتفادي استنزاف البطارية',
+    advisorWeakHint: (bestDay, gainPct) => `أفضل بديل قادم: ${bestDay} (إنتاج أعلى بنسبة +${gainPct}%)`,
+    advisorSwitchBestDay: 'عرض أفضل يوم',
+    statusOptimal: 'وقت أمثل',
+    statusPartial: 'تغطية جزئية',
+    statusDefer: 'يُنصح بالتأجيل',
+    solarCoverage: 'التغطية الشمسية',
+    recommendedWindow: 'أفضل نافذة',
+    deferAdvice: (dayLabel) => `الإنتاج ضعيف؛ أجّل التشغيل إلى ${dayLabel} لتوفير البطارية.`,
+    deferGeneral: 'فائض الطاقة منخفض؛ أجّل التشغيل أو قسّم الاستهلاك.',
+    optimalAdvice: 'فائض شمسي كافٍ لتغطية التشغيل بالكامل دون ضغط على البطارية.',
+    partialAdvice: (needed) => `يحتاج دعماً إضافياً يقارب ${needed} kWh من البطارية أو الشبكة.`,
+    appliances: {
+      washer: { name: 'الغسالة', desc: 'دورة غسيل كاملة' },
+      dishwasher: { name: 'الجلاية', desc: 'غسيل وتجفيف' },
+      water_heater: { name: 'سخان المياه', desc: 'تسخين كهربائي' },
+      ev_charger: { name: 'شحن السيارة الكهربائية', desc: 'شحن منزلي متوسط' },
+    },
+
+    alertsHeading: 'تنبيهات تغيّر التوقعات',
+    errorRetry: 'إعادة المحاولة',
+    fetchError: 'تعذر تحميل بيانات الطقس حالياً. تحقق من الإحداثيات أو أعد المحاولة.',
+    serviceError: 'تعذر الوصول إلى خدمة الطقس',
+    incompleteError: 'استجابة الطقس غير مكتملة',
+    geoUnsupported: 'المتصفح لا يدعم تحديد الموقع الحالي. أدخل الإحداثيات يدوياً.',
+    geoDenied: 'لم نتمكن من قراءة موقعك الحالي. تحقق من صلاحية الموقع في المتصفح.',
+    invalidSettings: 'تحقق من قيم الإحداثيات ومواصفات المنظومة قبل الحفظ.',
+    storageError: 'تعذر حفظ الإعدادات على هذا المتصفح.',
+    alertText: (alert, dayLabel) => {
+      const target = dayLabel || alert.date || '';
+      if (alert.kind === 'snapshot_shift') {
+        const up = (alert.deltaPct ?? 0) > 0;
+        return {
+          title: 'تغيّر ملحوظ عن التنبؤ السابق',
+          body: `توقعات يوم ${target} ${up ? 'ارتفعت' : 'انخفضت'} بنسبة ${Math.abs(alert.deltaPct ?? 0)}% مقارنة بآخر مزامنة محفوظة.`,
+        };
+      }
+      if (alert.kind === 'day_drop') {
+        return {
+          title: 'انخفاض حاد بين الأيام',
+          body: `من المتوقع تراجع إنتاج يوم ${target} بنسبة ${Math.abs(alert.deltaPct ?? 0)}% مقارنة باليوم السابق. خطّط للأحمال مسبقاً.`,
+        };
+      }
+      if (alert.kind === 'cloud_swing') {
+        return {
+          title: 'تقلّب سريع بالغطاء السحابي',
+          body: `تذبذب حاد بالغيوم/الإشعاع متوقع حوالي ${alert.timeLabel ?? ''} قد يسبب هبوطاً مفاجئاً بالطاقة (بنسبة تصل إلى ${alert.value ?? 0}%).`,
+        };
+      }
+      if (alert.kind === 'heat_derating') {
+        return {
+          title: 'تأثير الحرارة المرتفعة على الألواح',
+          body: `الحرارة العظمى (${alert.value ?? 0}°م) تقلّل كفاءة التحويل مؤقتاً خلال منتصف النهار.`,
+        };
+      }
+      return {
+        title: 'تحذير طقس مؤثر على المنظومة',
+        body: `احتمال أمطار أو رياح مرتفعة يوم ${target} (${alert.value ?? 0}%)؛ يُنصح بحماية الأحمال والبطارية.`,
+      };
+    },
+
+    disclaimerTitle: 'الشفافية وإخلاء المسؤولية ونسبة الخطأ الاحتمالي',
+    disclaimerMarginLabel: 'نسبة الخطأ المتوقعة لليوم:',
+    disclaimerBody: (margin) =>
+      `تُعد هذه التوقعات تقديرية وتعتمد على نماذج الطقس المفتوحة (Open‑Meteo) مع نسبة خطأ احتمالي تقارب ±${margin}% بناءً على كثافة الغيوم واحتمال الأمطار. قد يختلف الإنتاج الفعلي بسبب الغبار على الألواح، الظلال المحلية، زاوية التثبيت الفعلية، أو حالة البطارية والإنفرتر. لا تُغني البيانات عن أنظمة الحماية الكهربائية الفعلية.`,
+    disclaimerConfidenceHigh: 'موثوقية عالية',
+    disclaimerConfidenceMedium: 'موثوقية متوسطة',
+    disclaimerConfidenceLow: 'تذبذب مرتفع',
+
+    emergencyTitle: 'محاكاة الطوارئ وحماية البطارية التفاعلية',
+    emergencySubtitle: 'اختبر كيف يقوم النظام بأتمتة فصل الأحمال غير الضرورية فوراً لحماية البطارية وتمديد زمن التشغيل عند الأزمات',
+    emergencyStartBtn: 'تفعيل محاكاة الطوارئ',
+    emergencyResetBtn: 'إنهاء المحاكاة واستعادة الأحمال',
+    emergencyActiveBadge: 'وضع الحماية نشط',
+    emergencyStandbyBadge: 'وضع الجاهزية (طبيعي)',
+    emergencyScenarioLabel: 'سيناريو المحاكاة:',
+    emergencyScenarios: {
+      low_battery: { label: 'انخفاض حرج بالبطارية (18%)', desc: 'يُفعّل فصل الأحمال الثقيلة فوراً لإيقاف الاستنزاف', startSoc: 18, sunFactor: 0.25 },
+      cloud_drop: { label: 'هبوط مفاجئ بالإشعاع (-65%)', desc: 'مرور غيوم كثيفة يخفض التوليد فجأة ويختبر الاستجابة', startSoc: 32, sunFactor: 0.35 },
+      grid_outage: { label: 'انقطاع الشبكة الكهربائية', desc: 'الاعتماد الكامل على البطارية مع تأمين الأحمال الحرجة فقط', startSoc: 44, sunFactor: 0.1 },
+    },
+    emergencyBatterySoc: 'شحن البطارية المحاكى',
+    emergencyPowerSaved: 'القدرة الموفَّرة فوراً',
+    emergencyActiveLoad: 'الحمل المتبقي',
+    emergencyEstRuntime: 'الزمن المتبقي التقديري',
+    emergencyHoursUnit: 'ساعة',
+    emergencyEssentialGroup: 'أحمال حرجة (محمية وتبقى قيد التشغيل)',
+    emergencyNonEssentialGroup: 'أحمال غير ضرورية (فصل تلقائي فوري)',
+    emergencyShedBadge: 'مفصول تلقائياً',
+    emergencyProtectedBadge: 'محمي ويعمل',
+    emergencyManualOn: 'يعمل',
+    emergencyLogTitle: 'سجل الأتمتة الفوري',
+    emergencyIdleHint: 'اضغط «تفعيل محاكاة الطوارئ» لمشاهدة تسلسل فصل الأحمال التلقائي وقياس الساعات المضافة للبطارية.',
+    emergencyDevices: {
+      ev_charger: 'شاحن السيارة الكهربائية',
+      water_heater: 'سخان المياه الكهربائي',
+      dishwasher: 'الجلاية',
+      washer: 'الغسالة',
+      secondary_ac: 'تكييف إضافي',
+      fridge: 'الثلاجة والفريزر',
+      router: 'الإنترنت والراوتر',
+      lighting: 'الإضاءة الأساسية',
+      security: 'الأمان والكاميرات',
+    },
+    emergencyLogEvents: {
+      triggered: (scenario, soc) => `تم رصد حالة طوارئ: ${scenario} (الشحن ${soc}%).`,
+      shedding: (name, kw) => `أتمتة الفصل: تم إيقاف «${name}» وتوفير ${kw} kW.`,
+      stabilized: (saved, runtime) => `استقر النظام — تم توفير ${saved} kW وتمديد التشغيل إلى نحو ${runtime} ساعة.`,
+      manualToggleOn: (name) => `تحكم يدوي: إعادة تشغيل «${name}» وإعادة حساب الزمن المتبقي.`,
+      manualToggleOff: (name) => `تحكم يدوي: فصل «${name}» لتخفيف الحمل على البطارية.`,
+      reset: 'تم إنهاء المحاكاة واستعادة الحالة الطبيعية لجميع الأحمال.',
+    },
+
+    forecastTitle: 'التوقعات التفصيلية لـ 7 أيام',
+    forecastSubtitle: 'انقر على أي يوم لعرض منحناه الساعي وتوصيات إدارة الأحمال والإنفوجرافيك الخاص به',
+    refreshBtn: 'تحديث التوقعات',
+    colDay: 'اليوم',
+    colTemp: 'الحرارة',
+    colCloud: 'الغيوم',
+    colIrradiance: 'الإشعاع',
+    colEnergy: 'الإنتاج المتوقع',
+    colRain: 'المطر',
+    colWind: 'الرياح',
+    todayBadge: 'اليوم',
+    upcomingBadge: 'توقعات قادمة',
+    tableLoading: 'جاري تجهيز الجدول...',
+    noForecasts: 'لا توجد توقعات متاحة حالياً.',
+
+    sourceNote: 'المصدر: Open‑Meteo Forecast API • بدون مفتاح API',
+    exportCsv: 'تصدير CSV',
+    shareDone: 'تم تجهيز الإنفوجرافيك للمشاركة.',
+    downloadDone: 'تم تنزيل الإنفوجرافيك العمودي (9:16) للهاتف.',
+    shareFailed: 'تعذر إنشاء الإنفوجرافيك حالياً. حاول مرة أخرى.',
+
+    infographicModalKicker: 'تصميم عمودي محسّن للهواتف (9:16)',
+    infographicModalTitle: 'معاينة وتصدير إنفوجرافيك التقرير اليومي',
+    infographicModalNote: 'مقاس 1080×1920 بخطوط كبيرة وتباين عالٍ ليكون مقروءاً ومريحاً على الهاتف دون أي تكبير.',
+    infographicDownloadBtn: 'تنزيل PNG للهاتف',
+    infographicShareBtn: 'مشاركة مباشرة',
+    infographicLoading: 'جاري رسم الإنفوجرافيك العمودي...',
+    infographicHeaderEyebrow: 'SOLAR AI ASSISTANT • DAILY BRIEF',
+    infographicDailyReport: 'التقرير الشمسي اليومي',
+    infographicGeneratedAt: 'تم التحديث',
+    infographicCloudLabel: 'الغطاء السحابي',
+    infographicIrradianceLabel: 'الإشعاع المائل',
+    infographicRainLabel: 'احتمال المطر',
+    infographicWindLabel: 'الرياح',
+    infographicChartTitle: 'الإنتاج المتوقع بالساعة (kWh)',
+    infographicLoadsTitle: 'توصيات تشغيل الأحمال الثقيلة',
+    infographicSystemFooter: (count, watt, kwp, battery) => `${count} لوح × ${watt}W = ${kwp} kWp • بطارية ${battery} kWh`,
+    infographicSourceFooter: 'المصدر: Open-Meteo API',
+    infographicErrorNote: (margin) => `توقع تقديري • هامش الخطأ الاحتمالي ±${margin}%`,
+    infographicDeferBadge: 'تأجيل',
+    infographicBestBadge: 'الأفضل',
+
+    settingsKicker: 'تخصيص المنظومة',
+    settingsTitle: 'بيانات الموقع والمنظومة',
+    closeSettingsAria: 'إغلاق الإعدادات',
+    locationSection: 'الموقع',
+    locationMapHint: 'اضغط على الخريطة لتحديد نقطة الألواح بدقة',
+    locationNameLabel: 'اسم الموقع',
+    locationNamePlaceholder: 'مثال: منزلي في المفرق',
+    latitudeLabel: 'خط العرض',
+    longitudeLabel: 'خط الطول',
+    mapAriaLabel: 'خريطة اختيار موقع الألواح',
+    useCurrentLocation: 'استخدام موقعي الحالي',
+    systemSection: 'مواصفات النظام',
+    systemSectionHint: 'تُستخدم مباشرة في حساب الإنتاج وإدارة الأحمال ومحاكاة البطارية',
+    panelCountLabel: 'عدد الألواح',
+    panelWattageLabel: 'قدرة اللوح (واط)',
+    batteryInputLabel: 'حجم البطارية (kWh)',
+    baseLoadInputLabel: 'الحمل الأساسي (kW)',
+    baseLoadHelp: 'استهلاك المنزل الثابت (ثلاجة، راوتر، إنارة...)',
+    tiltLabel: 'ميل الألواح (°)',
+    optimalForLocation: 'المثالي للموقع',
+    azimuthLabel: 'الاتجاه / السمت (°)',
+    azimuthHelp: '0 جنوب، -90 شرق، 90 غرب',
+    prLabel: 'كفاءة النظام (%)',
+    tempCoeffLabel: 'معامل الحرارة (%/°C)',
+    tempCoeffHelp: 'الشائع للألواح: 0.35–0.45',
+    storageNote: 'تُحفظ الإعدادات محلياً على هذا المتصفح',
+    resetDefaults: 'استعادة الافتراضي',
+    cancel: 'إلغاء',
+    saveAndUpdate: 'حفظ وتحديث التقرير',
+  },
+  en: {
+    documentTitle: 'Smart Solar Energy Assistant | SaaS',
+    brandEyebrow: 'SOLAR AI ASSISTANT • SAAS',
+    brandTitle: 'Smart Solar Assistant',
+    saasBadge: 'Cloud',
+    autoSyncLabel: 'Auto-sync active',
+    langSwitch: 'عربي',
+    shareReport: 'Share',
+    exportInfographic: 'Export Daily Infographic',
+    preparing: 'Preparing...',
+    openSettingsAria: 'Open system settings',
+    emergencyQuickBtn: 'Emergency Sim',
+
+    heroKicker: 'Instant cloud analytics for solar output & load control',
+    heroTitle: 'Daily Solar & Load Brief',
+    heroCopy: 'Auto-refreshes on open with irradiance, cloud cover impact, and optimal windows for heavy appliances.',
+    liveUpdatedPrefix: 'Last sync:',
+
+    peakEnergyTitle: 'Solar Output Peak',
+    ofCapacity: 'of capacity',
+    bestExpectedDay: 'Best forecast day',
+    calculating: 'Calculating...',
+    kwhUnit: 'kWh',
+    kwhLong: 'kWh',
+    kwUnit: 'kW',
+
+    temperatureTitle: 'Temperature & Sun',
+    high: 'High',
+    low: 'Low',
+    sunrise: 'Sunrise',
+    sunset: 'Sunset',
+
+    weatherImpactTitle: 'Weather & Irradiance Index',
+    cloudCover: 'Cloud Cover',
+    tiltedIrradiance: 'Avg Tilted Irradiance',
+    peakIrradiance: 'Peak',
+    rainChance: 'Rain Probability',
+    windSpeed: 'Wind Speed',
+    windUnit: 'km/h',
+    heatDerating: 'Heat loss',
+    cloudImpact: {
+      optimal: { label: 'Optimal Yield', desc: 'Clear skies with minimal cloud attenuation' },
+      moderate: { label: 'Moderate Impact', desc: 'Scattered clouds may briefly dip solar generation' },
+      heavy: { label: 'High Attenuation', desc: 'Dense clouds lower irradiance; monitor heavy loads' },
+    },
+
+    chartTitle: 'Hourly Yield, Irradiance & Cloud Curve',
+    chartSubtitle: 'Compare expected kWh output, tilted irradiance, and cloud cover hour by hour',
+    modeEnergy: 'Output kWh',
+    modeIrradiance: 'Irradiance W/m²',
+    modeCloud: 'Clouds %',
+    selectDayAria: 'Select day',
+    chartLoading: 'Fetching cloud forecast from Open‑Meteo...',
+    noHourlyData: 'No hourly data available for this day.',
+    chartExpectedToday: 'Selected day total',
+    peakWindowText: (start, end) => `Solar window: ${start} – ${end}`,
+    peakOutputLabel: (time, value) => `Peak at ${time} (${value} kWh)`,
+    tooltipIrradiance: (val) => `${Math.round(val)} W/m² irradiance`,
+    tooltipCloud: (val) => `${Math.round(val)}% clouds`,
+    tooltipTemp: (val) => `${Math.round(val)}° temp`,
+
+    systemSettingsLabel: 'System Profile',
+    systemSummary: (count, watt, kwp) => `${count} panels × ${watt}W = ${kwp} kWp`,
+    batteryCapacityLabel: 'Battery Size',
+    baseLoadLabel: 'Base Load',
+    total7Days: '7-Day Total',
+    dailyAverage: 'Daily Avg',
+    customize: 'Customize',
+
+    advisorTitle: 'Smart Load Scheduling',
+    advisorSubtitle: 'Algorithm recommends the best run window for heavy appliances based on forecast solar surplus',
+    advisorSurplusLabel: 'Daily Solar Surplus',
+    advisorBaseLoadAdjust: 'Home base load (kW)',
+    advisorMoodOptimal: 'Great solar day — ideal for running heavy appliances directly from surplus',
+    advisorMoodBalanced: 'Moderate surplus — stagger appliances around midday peak',
+    advisorMoodWeak: 'Weak production expected — defer heavy loads to protect battery reserves',
+    advisorWeakHint: (bestDay, gainPct) => `Better day ahead: ${bestDay} (+${gainPct}% higher output)`,
+    advisorSwitchBestDay: 'View Best Day',
+    statusOptimal: 'Optimal',
+    statusPartial: 'Partial',
+    statusDefer: 'Defer',
+    solarCoverage: 'Solar Coverage',
+    recommendedWindow: 'Best Window',
+    deferAdvice: (dayLabel) => `Weak output today; defer to ${dayLabel} to preserve battery.`,
+    deferGeneral: 'Low surplus forecast; postpone or split consumption.',
+    optimalAdvice: 'Sufficient solar surplus to run without draining the battery.',
+    partialAdvice: (needed) => `Needs ~${needed} kWh support from battery or grid.`,
+    appliances: {
+      washer: { name: 'Washing Machine', desc: 'Full wash cycle' },
+      dishwasher: { name: 'Dishwasher', desc: 'Wash & heat dry' },
+      water_heater: { name: 'Water Heater', desc: 'Electric tank boost' },
+      ev_charger: { name: 'EV Charger', desc: 'Home Level 1/2 top-up' },
+    },
+
+    alertsHeading: 'Forecast Volatility Alerts',
+    errorRetry: 'Retry',
+    fetchError: 'Could not load weather data. Verify coordinates or try again.',
+    serviceError: 'Unable to reach weather service',
+    incompleteError: 'Incomplete weather response',
+    geoUnsupported: 'Geolocation is not supported in this browser. Enter coordinates manually.',
+    geoDenied: 'Could not read your location. Check browser location permissions.',
+    invalidSettings: 'Please check coordinates and system specs before saving.',
+    storageError: 'Unable to save settings in this browser.',
+    alertText: (alert, dayLabel) => {
+      const target = dayLabel || alert.date || '';
+      if (alert.kind === 'snapshot_shift') {
+        const up = (alert.deltaPct ?? 0) > 0;
+        return {
+          title: 'Forecast Shifted vs Last Check',
+          body: `Expected yield for ${target} moved ${up ? 'up' : 'down'} by ${Math.abs(alert.deltaPct ?? 0)}% since your last synced snapshot.`,
+        };
+      }
+      if (alert.kind === 'day_drop') {
+        return {
+          title: 'Sharp Day-over-Day Drop',
+          body: `Solar output on ${target} is forecast to drop ${Math.abs(alert.deltaPct ?? 0)}% from the previous day. Plan heavy loads ahead.`,
+        };
+      }
+      if (alert.kind === 'cloud_swing') {
+        return {
+          title: 'Rapid Cloud Volatility',
+          body: `Fast cloud/irradiance swing expected around ${alert.timeLabel ?? ''} (up to ${alert.value ?? 0}% sudden change).`,
+        };
+      }
+      if (alert.kind === 'heat_derating') {
+        return {
+          title: 'High Temperature Efficiency Loss',
+          body: `Peak ambient temperature (${alert.value ?? 0}°C) reduces panel conversion efficiency around midday.`,
+        };
+      }
+      return {
+        title: 'Weather Risk Advisory',
+        body: `High rain or wind risk on ${target} (${alert.value ?? 0}%); prioritize battery reserve.`,
+      };
+    },
+
+    disclaimerTitle: 'Transparency, Disclaimer & Error Margin',
+    disclaimerMarginLabel: 'Estimated error margin today:',
+    disclaimerBody: (margin) =>
+      `Forecasts are estimates powered by open NWP weather models (Open‑Meteo) with an expected probabilistic margin of ±${margin}% depending on cloud density and rain probability. Actual yield can differ due to dust/soiling, local shading, true mounting angle, or inverter/battery efficiency. Always rely on certified hardware protection.`,
+    disclaimerConfidenceHigh: 'High Confidence',
+    disclaimerConfidenceMedium: 'Moderate Confidence',
+    disclaimerConfidenceLow: 'High Volatility',
+
+    emergencyTitle: 'Interactive Emergency & Battery Protection Sim',
+    emergencySubtitle: 'Preview how the assistant automatically sheds non-essential loads to protect your battery and extend runtime instantly',
+    emergencyStartBtn: 'Trigger Emergency Sim',
+    emergencyResetBtn: 'End Sim & Restore Loads',
+    emergencyActiveBadge: 'Protection Active',
+    emergencyStandbyBadge: 'Standby (Normal)',
+    emergencyScenarioLabel: 'Scenario:',
+    emergencyScenarios: {
+      low_battery: { label: 'Critical Low Battery (18%)', desc: 'Immediately sheds heavy loads to halt battery drain', startSoc: 18, sunFactor: 0.25 },
+      cloud_drop: { label: 'Sudden Cloud Drop (-65%)', desc: 'Dense clouds slash generation to test automated response', startSoc: 32, sunFactor: 0.35 },
+      grid_outage: { label: 'Grid Power Outage', desc: 'Islanded battery mode keeping only essential loads alive', startSoc: 44, sunFactor: 0.1 },
+    },
+    emergencyBatterySoc: 'Simulated Battery SOC',
+    emergencyPowerSaved: 'Power Shed Instantly',
+    emergencyActiveLoad: 'Remaining Load',
+    emergencyEstRuntime: 'Est. Runtime',
+    emergencyHoursUnit: 'hrs',
+    emergencyEssentialGroup: 'Critical Loads (Protected Online)',
+    emergencyNonEssentialGroup: 'Non-Essential Loads (Auto-Shed)',
+    emergencyShedBadge: 'Auto-Shed',
+    emergencyProtectedBadge: 'Protected',
+    emergencyManualOn: 'Online',
+    emergencyLogTitle: 'Live Automation Log',
+    emergencyIdleHint: 'Click "Trigger Emergency Sim" to watch automated load-shedding protect battery runtime in real time.',
+    emergencyDevices: {
+      ev_charger: 'EV Charger',
+      water_heater: 'Water Heater',
+      dishwasher: 'Dishwasher',
+      washer: 'Washing Machine',
+      secondary_ac: 'Secondary AC',
+      fridge: 'Fridge & Freezer',
+      router: 'Internet & Router',
+      lighting: 'Essential Lighting',
+      security: 'Security Cameras',
+    },
+    emergencyLogEvents: {
+      triggered: (scenario, soc) => `Emergency detected: ${scenario} (SOC ${soc}%).`,
+      shedding: (name, kw) => `Auto-shed: disconnected "${name}" — saved ${kw} kW.`,
+      stabilized: (saved, runtime) => `Battery stabilized — ${saved} kW shed, est. runtime ~${runtime} hrs.`,
+      manualToggleOn: (name) => `Manual override: restored "${name}" and recalculated runtime.`,
+      manualToggleOff: (name) => `Manual override: disconnected "${name}" to conserve battery.`,
+      reset: 'Simulation ended — normal operation restored for all loads.',
+    },
+
+    forecastTitle: '7-Day Detailed Forecast',
+    forecastSubtitle: 'Click any day to inspect its hourly curve, smart load schedule, and daily infographic',
+    refreshBtn: 'Refresh Forecast',
+    colDay: 'Day',
+    colTemp: 'Temp',
+    colCloud: 'Clouds',
+    colIrradiance: 'Irradiance',
+    colEnergy: 'Forecast Yield',
+    colRain: 'Rain',
+    colWind: 'Wind',
+    todayBadge: 'Today',
+    upcomingBadge: 'Upcoming',
+    tableLoading: 'Building forecast table...',
+    noForecasts: 'No forecast data available.',
+
+    sourceNote: 'Source: Open‑Meteo Forecast API • No API key needed',
+    exportCsv: 'Export CSV',
+    shareDone: 'Infographic ready to share.',
+    downloadDone: 'Vertical mobile infographic (9:16) downloaded.',
+    shareFailed: 'Could not generate infographic right now. Please try again.',
+
+    infographicModalKicker: 'Phone-Optimized Vertical Layout (9:16)',
+    infographicModalTitle: 'Daily Infographic Preview & Export',
+    infographicModalNote: '1080×1920 crisp portrait canvas designed to be read comfortably on phones with zero zooming.',
+    infographicDownloadBtn: 'Download PNG',
+    infographicShareBtn: 'Share Now',
+    infographicLoading: 'Rendering vertical infographic...',
+    infographicHeaderEyebrow: 'SOLAR AI ASSISTANT • DAILY BRIEF',
+    infographicDailyReport: 'Daily Solar Report',
+    infographicGeneratedAt: 'Updated',
+    infographicCloudLabel: 'Cloud Cover',
+    infographicIrradianceLabel: 'Irradiance',
+    infographicRainLabel: 'Rain Chance',
+    infographicWindLabel: 'Wind',
+    infographicChartTitle: 'Hourly Forecast Output (kWh)',
+    infographicLoadsTitle: 'Optimal Heavy Load Windows',
+    infographicSystemFooter: (count, watt, kwp, battery) => `${count} panels × ${watt}W = ${kwp} kWp • ${battery} kWh battery`,
+    infographicSourceFooter: 'Source: Open-Meteo API',
+    infographicErrorNote: (margin) => `Estimate only • Expected error margin ±${margin}%`,
+    infographicDeferBadge: 'Defer',
+    infographicBestBadge: 'Best',
+
+    settingsKicker: 'System Setup',
+    settingsTitle: 'Location & Solar Specs',
+    closeSettingsAria: 'Close settings',
+    locationSection: 'Location',
+    locationMapHint: 'Click on the map to pin exact array coordinates',
+    locationNameLabel: 'Location Name',
+    locationNamePlaceholder: 'e.g. Home in Al-Mafraq',
+    latitudeLabel: 'Latitude',
+    longitudeLabel: 'Longitude',
+    mapAriaLabel: 'Map to pick solar panel coordinates',
+    useCurrentLocation: 'Use Current Location',
+    systemSection: 'Array & Battery Specs',
+    systemSectionHint: 'Used directly for output forecasts, smart load advisor, and emergency sim',
+    panelCountLabel: 'Panel Count',
+    panelWattageLabel: 'Panel Wattage (W)',
+    batteryInputLabel: 'Battery Size (kWh)',
+    baseLoadInputLabel: 'Base Load (kW)',
+    baseLoadHelp: 'Always-on home draw (fridge, router, lights...)',
+    tiltLabel: 'Tilt Angle (°)',
+    optimalForLocation: 'Optimal for site',
+    azimuthLabel: 'Azimuth (°)',
+    azimuthHelp: '0 South, -90 East, 90 West',
+    prLabel: 'Performance Ratio (%)',
+    tempCoeffLabel: 'Temp Coefficient (%/°C)',
+    tempCoeffHelp: 'Typical panels: 0.35–0.45',
+    storageNote: 'Settings are stored locally in this browser',
+    resetDefaults: 'Reset Defaults',
+    cancel: 'Cancel',
+    saveAndUpdate: 'Save & Refresh',
+  },
+};

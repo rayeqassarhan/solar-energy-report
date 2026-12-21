@@ -7,9 +7,10 @@ type LocationMapProps = {
   latitude: number;
   longitude: number;
   onChange: (latitude: number, longitude: number) => void;
+  ariaLabel?: string;
 };
 
-function LocationMap({ latitude, longitude, onChange }: LocationMapProps) {
+function LocationMap({ latitude, longitude, onChange, ariaLabel = 'Map to pick solar panel coordinates' }: LocationMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const markerRef = useRef<CircleMarker | null>(null);
@@ -62,7 +63,7 @@ function LocationMap({ latitude, longitude, onChange }: LocationMapProps) {
     mapRef.current.setView([latitude, longitude]);
   }, [latitude, longitude]);
 
-  return <div className="location-map" ref={containerRef} aria-label="خريطة اختيار موقع الألواح" />;
+  return <div className="location-map" ref={containerRef} aria-label={ariaLabel} />;
 }
 
 export default LocationMap;
