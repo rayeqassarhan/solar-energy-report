@@ -934,7 +934,7 @@ function App() {
                 <p className="section-kicker">{t.infographicModalKicker}</p>
                 <h2 id="infographic-modal-title">{t.infographicModalTitle}</h2>
               </div>
-              <button className="modal-close" type="button" aria-label={t.closeSettingsAria} onClick={() => setIsInfographicOpen(false)}>
+              <button className="modal-close" type="button" aria-label={t.closePreviewAria} onClick={() => setIsInfographicOpen(false)}>
                 <X size={19} />
               </button>
             </div>

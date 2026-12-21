@@ -228,6 +228,7 @@ export type Translation = {
   infographicModalKicker: string;
   infographicModalTitle: string;
   infographicModalNote: string;
+  closePreviewAria: string;
   infographicDownloadBtn: string;
   infographicShareBtn: string;
   infographicLoading: string;
@@ -491,6 +492,7 @@ export const translations: Record<Language, Translation> = {
     infographicModalKicker: 'تصميم عمودي محسّن للهواتف (9:16)',
     infographicModalTitle: 'معاينة وتصدير إنفوجرافيك التقرير اليومي',
     infographicModalNote: 'مقاس 1080×1920 بخطوط كبيرة وتباين عالٍ ليكون مقروءاً ومريحاً على الهاتف دون أي تكبير.',
+    closePreviewAria: 'إغلاق المعاينة',
     infographicDownloadBtn: 'تنزيل PNG للهاتف',
     infographicShareBtn: 'مشاركة مباشرة',
     infographicLoading: 'جاري رسم الإنفوجرافيك العمودي...',
@@ -751,6 +753,7 @@ export const translations: Record<Language, Translation> = {
     infographicModalKicker: 'Phone-Optimized Vertical Layout (9:16)',
     infographicModalTitle: 'Daily Infographic Preview & Export',
     infographicModalNote: '1080×1920 crisp portrait canvas designed to be read comfortably on phones with zero zooming.',
+    closePreviewAria: 'Close preview',
     infographicDownloadBtn: 'Download PNG',
     infographicShareBtn: 'Share Now',
     infographicLoading: 'Rendering vertical infographic...',
