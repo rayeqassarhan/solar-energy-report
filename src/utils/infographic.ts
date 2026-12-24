@@ -283,7 +283,7 @@ export const createDailyInfographicBlob = async (
     ctx.fillStyle = index % 2 === 0 ? '#f4f9ff' : '#eef5fd';
     ctx.fill();
 
-    const appName = t.appliances[rec.id].name;
+    const appName = rec.name;
     const statusBg = rec.status === 'optimal' ? '#e1f6ed' : rec.status === 'partial' ? '#fff3d6' : '#fde8e7';
     const statusColor = rec.status === 'optimal' ? '#147a57' : rec.status === 'partial' ? '#a56200' : '#b23630';
     const badgeText = rec.status === 'defer'
@@ -347,7 +347,7 @@ export const createDailyInfographicBlob = async (
   );
   drawText(
     ctx,
-    `${t.infographicSourceFooter}  •  ${WATERMARK_TEXT}`,
+    WATERMARK_TEXT,
     canvas.width / 2,
     1895,
     '500 18px "Space Grotesk", Cairo, sans-serif',

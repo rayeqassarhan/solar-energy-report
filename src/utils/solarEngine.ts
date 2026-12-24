@@ -1,6 +1,8 @@
 import { formatDate, formatHour, formatHourCompact, formatTime, formatWeekdayShort } from '@/i18n';
+import type { Translation } from '@/i18n';
 import type {
-  ApplianceId,
+  Appliance,
+  ApplianceKind,
   CloudImpactLevel,
   DaySummary,
   ForecastAlert,
@@ -10,12 +12,37 @@ import type {
   Language,
   LoadRecommendation,
   SystemSettings,
+  SystemType,
 } from '@/types';
+import { applianceName } from '@/utils/appliances';
 
 export const SETTINGS_KEY = 'solar-report-settings-v2';
 export const SNAPSHOT_KEY = 'solar-report-last-forecast-v1';
 export const LANG_KEY = 'solar-report-lang-v1';
 export const WATERMARK_TEXT = 'the owner Rayeq assarhan';
+
+export const APPLIANCE_KINDS: ApplianceKind[] = [
+  'washer',
+  'dishwasher',
+  'water_heater',
+  'ev_charger',
+  'ac',
+  'fridge',
+  'oven',
+  'pump',
+  'other',
+];
+
+export const DEFAULT_APPLIANCES: Appliance[] = [
+  { id: 'washer', powerKw: 1.5, durationHours: 2, kind: 'washer' },
+  { id: 'dishwasher', powerKw: 1.8, durationHours: 2, kind: 'dishwasher' },
+  { id: 'water_heater', powerKw: 2.0, durationHours: 1, kind: 'water_heater' },
+  { id: 'ev_charger', powerKw: 3.5, durationHours: 3, kind: 'ev_charger' },
+];
+
+export const MAX_APPLIANCES = 12;
+export const MAX_APPLIANCE_POWER_KW = 20;
+export const MAX_APPLIANCE_HOURS = 12;
 
 export const DEFAULT_SETTINGS: SystemSettings = {
   locationName: 'المفرق، الأردن',
@@ -29,21 +56,61 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   azimuth: 0,
   performanceRatio: 82,
   temperatureCoefficient: 0.4,
+  systemType: 'hybrid',
+  batteryDepthOfDischarge: 90,
+  batteryEfficiency: 90,
+  batteryInitialSoc: 30,
+  appliances: DEFAULT_APPLIANCES,
 };
 
-type ApplianceSpec = {
-  id: ApplianceId;
-  powerKw: number;
-  durationHours: number;
-  priority: number;
+const SYSTEM_TYPES: SystemType[] = ['offgrid', 'gridtied', 'hybrid'];
+
+export const isSystemType = (value: unknown): value is SystemType =>
+  typeof value === 'string' && (SYSTEM_TYPES as string[]).includes(value);
+
+const isApplianceKind = (value: unknown): value is ApplianceKind =>
+  typeof value === 'string' && (APPLIANCE_KINDS as string[]).includes(value);
+
+const clampNumber = (value: number, min: number, max: number): number =>
+  Math.min(Math.max(value, min), max);
+
+const normalizeAppliance = (value: unknown, index: number): Appliance | null => {
+  if (!value || typeof value !== 'object') {
+    return null;
+  }
+  const raw = value as Partial<Appliance>;
+  const powerKw = Number(raw.powerKw);
+  const durationHours = Number(raw.durationHours);
+  if (!Number.isFinite(powerKw) || powerKw <= 0) {
+    return null;
+  }
+  const label = typeof raw.name === 'string' ? raw.name.trim().slice(0, 40) : '';
+  const fallbackKind = DEFAULT_APPLIANCES[index % DEFAULT_APPLIANCES.length].kind;
+  return {
+    id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim().slice(0, 60) : `appliance-${index}`,
+    ...(label ? { name: label } : {}),
+    powerKw: Number(clampNumber(powerKw, 0.05, MAX_APPLIANCE_POWER_KW).toFixed(2)),
+    durationHours: Number(clampNumber(Number.isFinite(durationHours) ? durationHours : 1, 0.5, MAX_APPLIANCE_HOURS).toFixed(2)),
+    kind: isApplianceKind(raw.kind) ? raw.kind : fallbackKind,
+  };
 };
 
-export const APPLIANCE_SPECS: ApplianceSpec[] = [
-  { id: 'ev_charger', powerKw: 3.5, durationHours: 3, priority: 1 },
-  { id: 'water_heater', powerKw: 2.0, durationHours: 1, priority: 2 },
-  { id: 'dishwasher', powerKw: 1.8, durationHours: 2, priority: 3 },
-  { id: 'washer', powerKw: 1.5, durationHours: 2, priority: 4 },
-];
+export const normalizeAppliances = (value: unknown): Appliance[] => {
+  if (!Array.isArray(value)) {
+    return DEFAULT_APPLIANCES;
+  }
+  const seen = new Set<string>();
+  const normalized: Appliance[] = [];
+  value.forEach((item, index) => {
+    const appliance = normalizeAppliance(item, index);
+    if (!appliance || seen.has(appliance.id)) {
+      return;
+    }
+    seen.add(appliance.id);
+    normalized.push(appliance);
+  });
+  return normalized.slice(0, MAX_APPLIANCES);
+};
 
 export const getNumber = (value: number | null | undefined, fallback = 0): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
@@ -65,6 +132,18 @@ export const isForecastResponse = (value: unknown): value is ForecastResponse =>
     && Array.isArray(response.daily?.temperature_2m_min);
 };
 
+const isValidAppliance = (value: unknown): value is Appliance => {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+  const appliance = value as Partial<Appliance>;
+  return typeof appliance.id === 'string' && appliance.id.length > 0
+    && (appliance.name === undefined || typeof appliance.name === 'string')
+    && typeof appliance.powerKw === 'number' && appliance.powerKw > 0 && appliance.powerKw <= MAX_APPLIANCE_POWER_KW
+    && typeof appliance.durationHours === 'number' && appliance.durationHours > 0 && appliance.durationHours <= MAX_APPLIANCE_HOURS
+    && isApplianceKind(appliance.kind);
+};
+
 export const isValidSettings = (value: unknown): value is SystemSettings => {
   if (!value || typeof value !== 'object') {
     return false;
@@ -80,7 +159,15 @@ export const isValidSettings = (value: unknown): value is SystemSettings => {
     && typeof settings.tilt === 'number' && settings.tilt >= 0 && settings.tilt <= 90
     && typeof settings.azimuth === 'number' && settings.azimuth >= -180 && settings.azimuth <= 180
     && typeof settings.performanceRatio === 'number' && settings.performanceRatio > 0 && settings.performanceRatio <= 100
-    && typeof settings.temperatureCoefficient === 'number' && settings.temperatureCoefficient >= 0 && settings.temperatureCoefficient <= 2;
+    && typeof settings.temperatureCoefficient === 'number' && settings.temperatureCoefficient >= 0 && settings.temperatureCoefficient <= 2
+    && isSystemType(settings.systemType)
+    && typeof settings.batteryDepthOfDischarge === 'number' && settings.batteryDepthOfDischarge >= 10 && settings.batteryDepthOfDischarge <= 100
+    && typeof settings.batteryEfficiency === 'number' && settings.batteryEfficiency >= 50 && settings.batteryEfficiency <= 100
+    && typeof settings.batteryInitialSoc === 'number' && settings.batteryInitialSoc >= 0 && settings.batteryInitialSoc <= 100
+    && Array.isArray(settings.appliances)
+    && settings.appliances.length > 0
+    && settings.appliances.length <= MAX_APPLIANCES
+    && settings.appliances.every(isValidAppliance);
 };
 
 export const readStoredSettings = (): SystemSettings => {
@@ -90,12 +177,24 @@ export const readStoredSettings = (): SystemSettings => {
       return DEFAULT_SETTINGS;
     }
     const parsed = JSON.parse(raw) as Partial<SystemSettings>;
-    // Gracefully migrate v2 settings that didn't have baseLoadKw yet.
-    const normalized: Partial<SystemSettings> = {
+    // Stored settings predate system types and editable appliances, so fill the gaps.
+    const normalized: SystemSettings = {
+      ...DEFAULT_SETTINGS,
       ...parsed,
       baseLoadKw: typeof parsed.baseLoadKw === 'number' && Number.isFinite(parsed.baseLoadKw)
         ? parsed.baseLoadKw
         : DEFAULT_SETTINGS.baseLoadKw,
+      systemType: isSystemType(parsed.systemType) ? parsed.systemType : DEFAULT_SETTINGS.systemType,
+      batteryDepthOfDischarge: Number.isFinite(parsed.batteryDepthOfDischarge)
+        ? Number(parsed.batteryDepthOfDischarge)
+        : DEFAULT_SETTINGS.batteryDepthOfDischarge,
+      batteryEfficiency: Number.isFinite(parsed.batteryEfficiency)
+        ? Number(parsed.batteryEfficiency)
+        : DEFAULT_SETTINGS.batteryEfficiency,
+      batteryInitialSoc: Number.isFinite(parsed.batteryInitialSoc)
+        ? Number(parsed.batteryInitialSoc)
+        : DEFAULT_SETTINGS.batteryInitialSoc,
+      appliances: normalizeAppliances(parsed.appliances),
     };
     return isValidSettings(normalized) ? normalized : DEFAULT_SETTINGS;
   } catch {
@@ -265,6 +364,7 @@ export const computeLoadRecommendations = (
   selectedDay: DaySummary | undefined,
   summaries: DaySummary[],
   settings: SystemSettings,
+  t: Translation,
 ): {
   mood: 'optimal' | 'balanced' | 'weak';
   bestAlternative?: DaySummary;
@@ -297,7 +397,8 @@ export const computeLoadRecommendations = (
   const remainingSurplus = selectedDay.hours.map((hour) => hour.surplus);
   const totalHours = selectedDay.hours.length;
 
-  const items: LoadRecommendation[] = APPLIANCE_SPECS.map((spec) => {
+  const appliances = settings.appliances.length > 0 ? settings.appliances : DEFAULT_APPLIANCES;
+  const items: LoadRecommendation[] = appliances.map((spec) => {
     const duration = Math.min(spec.durationHours, totalHours);
     const requiredKwh = spec.powerKw * spec.durationHours;
 
@@ -346,6 +447,8 @@ export const computeLoadRecommendations = (
 
     return {
       id: spec.id,
+      name: applianceName(spec, t),
+      kind: spec.kind,
       powerKw: spec.powerKw,
       durationHours: spec.durationHours,
       requiredKwh,
@@ -361,10 +464,6 @@ export const computeLoadRecommendations = (
       deferGainPct: status === 'defer' ? bestAlternativeGainPct : undefined,
     };
   });
-
-  // Sort by practical priority: washing machine, dishwasher, water heater, EV charger
-  const displayOrder: ApplianceId[] = ['washer', 'dishwasher', 'water_heater', 'ev_charger'];
-  items.sort((a, b) => displayOrder.indexOf(a.id) - displayOrder.indexOf(b.id));
 
   return { mood, bestAlternative, bestAlternativeGainPct, items };
 };

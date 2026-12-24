@@ -61,6 +61,28 @@ export type DaySummary = {
   hours: HourPoint[];
 };
 
+export type SystemType = 'offgrid' | 'gridtied' | 'hybrid';
+
+export type ApplianceKind =
+  | 'washer'
+  | 'dishwasher'
+  | 'water_heater'
+  | 'ev_charger'
+  | 'ac'
+  | 'fridge'
+  | 'oven'
+  | 'pump'
+  | 'other';
+
+export type Appliance = {
+  id: string;
+  /** Custom label; falls back to the localized kind name when empty. */
+  name?: string;
+  powerKw: number;
+  durationHours: number;
+  kind: ApplianceKind;
+};
+
 export type SystemSettings = {
   locationName: string;
   latitude: number;
@@ -73,14 +95,22 @@ export type SystemSettings = {
   azimuth: number;
   performanceRatio: number;
   temperatureCoefficient: number;
+  systemType: SystemType;
+  /** Usable share of the pack, in percent. */
+  batteryDepthOfDischarge: number;
+  /** Round-trip efficiency, in percent. */
+  batteryEfficiency: number;
+  /** State of charge at the start of the simulated day, in percent. */
+  batteryInitialSoc: number;
+  appliances: Appliance[];
 };
-
-export type ApplianceId = 'washer' | 'dishwasher' | 'water_heater' | 'ev_charger';
 
 export type LoadStatus = 'optimal' | 'partial' | 'defer';
 
 export type LoadRecommendation = {
-  id: ApplianceId;
+  id: string;
+  name: string;
+  kind: ApplianceKind;
   powerKw: number;
   durationHours: number;
   requiredKwh: number;
@@ -101,7 +131,10 @@ export type LoadPresetId = 'smart' | 'morning' | 'noon' | 'evening' | 'max';
 export type LoadPlanSource = LoadPresetId | 'custom';
 
 export type PlannedLoad = {
-  id: ApplianceId;
+  id: string;
+  name: string;
+  desc: string;
+  kind: ApplianceKind;
   powerKw: number;
   durationHours: number;
   startHourIndex: number;

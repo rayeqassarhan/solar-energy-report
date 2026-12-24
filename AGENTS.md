@@ -12,11 +12,14 @@
 
 - `src/App.tsx` — page shell, forecast fetching, chart, settings modal, poster modals, theme + install state.
 - `src/i18n.ts` — every user-facing string for both `ar` and `en`; the `Translation` type makes missing keys a compile error. Arabic is the default and the layout is RTL.
-- `src/utils/solarEngine.ts` — Open-Meteo fetch validation, hourly energy/derating math, day summaries, smart load recommendations, alerts, localStorage helpers.
-- `src/utils/loadPlanner.ts` — editable load schedule: presets (`smart`, `noon`, `morning`, `evening`, `max`), per-appliance placement evaluation, human-readable reasons, plan summary.
+- `src/utils/solarEngine.ts` — Open-Meteo fetch validation, hourly energy/derating math, day summaries, smart load recommendations, alerts, localStorage helpers (including the settings migration that backfills `systemType`/battery/appliance fields).
+- `src/utils/energyFlow.ts` — per-hour energy-flow simulation for the three system types (`offgrid`, `gridtied`, `hybrid`): battery SOC, export/import, curtailment, unmet load, self-consumption and self-sufficiency.
+- `src/utils/appliances.ts` — resolves appliance display name/description from the optional custom label + localized kind.
+- `src/utils/loadPlanner.ts` — editable load schedule over the user's appliance list: presets (`smart`, `noon`, `morning`, `evening`, `max`), per-appliance placement evaluation, human-readable reasons, plan summary.
 - `src/utils/infographic.ts` — 1080×1920 daily poster (canvas). `src/utils/loadInfographic.ts` — 1080×1920 household load-schedule poster. Shared canvas helpers live in `src/utils/canvasUtils.ts`.
 - `src/utils/chartColors.ts` — value→color palette used by the production/irradiance chart segments.
-- `src/components/SmartLoadAdvisor.tsx` — preset chips, day timeline, per-appliance time select + auto-pick, reasons, share button.
+- `src/components/SmartLoadAdvisor.tsx` — preset chips, day timeline, per-appliance time select + auto-pick, reasons, share button, "manage appliances" entry point.
+- `src/components/EnergyFlowCard.tsx` — stacked coverage/destination bars, KPIs and SOC note fed by `simulateEnergyFlow`.
 - `src/index.css` — all styling (Tailwind is available but the design system is hand-written CSS).
 
 ## Conventions & gotchas
@@ -27,3 +30,5 @@
 - PWA: `public/manifest.webmanifest`, `public/sw.js`, generated PNG icons. The install button relies on `beforeinstallprompt` (desktop/Android) and falls back to a Safari hint on iOS.
 - The service worker is network-first for navigations and skips `/src/`, `/@vite`, `/@react-refresh`, `/node_modules/` so dev HMR is never cached.
 - Canvas posters need `document.fonts.ready` and explicit `ctx.direction` for Arabic text; both poster generators do this.
+- The load-schedule poster has a fixed 1080×1920 layout that fits four appliance rows; extra appliances are cut and summarised as `+N` next to the section title.
+- Appliances are user data (`settings.appliances: Appliance[]`, max 12, power ≤20 kW, duration ≤12 h). They are normalized with `normalizeAppliances` on load/save, so never index `APPLIANCE_SPECS`-style constants — everything is keyed by `appliance.id`.
