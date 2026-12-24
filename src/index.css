@@ -981,3 +981,10 @@ td:first-child small { color: var(--neutral-500); font-size: 9.5px; }
 [data-theme='dark'] .system-type-badge.type-hybrid { border-color: #1f5347; background: #0f2f24; color: #8fe0c3; }
 [data-theme='dark'] .icon-danger { border-color: #6b2b2b; background: #1b2b3f; color: #f4b4ae; }
 [data-theme='dark'] .ghost-action { border-color: #24374f; color: #8ec7f0; }
+
+.app-version {
+  padding: 2px 8px; border-radius: 999px; font-size: 9.5px; font-weight: 700;
+  color: var(--neutral-500); border: 1px solid var(--neutral-200); background: var(--neutral-100);
+  font-family: 'Space Grotesk', sans-serif; letter-spacing: .02em;
+}
+[data-theme='dark'] .app-version { color: #8299b5; border-color: #24374f; background: #12233a; }

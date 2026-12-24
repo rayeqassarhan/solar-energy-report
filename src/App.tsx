@@ -59,6 +59,7 @@ import type {
   SystemSettings,
   SystemType,
 } from '@/types';
+import { APP_VERSION_LABEL } from '@/version';
 import { createDailyInfographicBlob } from '@/utils/infographic';
 import { createLoadScheduleInfographicBlob } from '@/utils/loadInfographic';
 import { CLOUD_PALETTE, OUTPUT_PALETTE, cloudColor, outputColor } from '@/utils/chartColors';
@@ -1250,6 +1251,7 @@ function App() {
             {localizedLocation} • {t.liveUpdatedPrefix} {lastUpdated ? formatClock(lastUpdated, lang) : '—'}
           </span>
           <span className="share-feedback" role="status">{shareMessage}</span>
+          <span className="app-version" title={t.settingsTitle}>{APP_VERSION_LABEL}</span>
           <div className="footer-actions">
             <button
               type="button"
@@ -1306,6 +1308,7 @@ function App() {
 
             <div className="modal-footer infographic-footer">
               <span className="share-feedback" role="status">{shareMessage}</span>
+          <span className="app-version" title={t.settingsTitle}>{APP_VERSION_LABEL}</span>
               <div>
                 <button className="cancel-button" type="button" onClick={downloadInfographic} disabled={isGeneratingInfographic || !infographicBlob}>
                   <Download size={15} /> {t.infographicDownloadBtn}
@@ -1352,6 +1355,7 @@ function App() {
 
             <div className="modal-footer infographic-footer">
               <span className="share-feedback" role="status">{shareMessage}</span>
+          <span className="app-version" title={t.settingsTitle}>{APP_VERSION_LABEL}</span>
               <div>
                 <button className="cancel-button" type="button" onClick={downloadLoadPlan} disabled={isGeneratingLoadPlan || !loadPlanBlob}>
                   <Download size={15} /> {t.infographicDownloadBtn}
