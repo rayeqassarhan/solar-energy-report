@@ -1,4 +1,4 @@
-import { ArrowDownUp, BatteryCharging, Home, PlugZap, Sun, TriangleAlert } from 'lucide-react';
+import { ArrowDownUp, BatteryCharging, Home, PlugZap, Sun, TriangleAlert, Zap } from 'lucide-react';
 import type { Translation } from '@/i18n';
 import type { SystemType } from '@/types';
 import type { EnergyFlow } from '@/utils/energyFlow';
@@ -62,7 +62,9 @@ function EnergyFlowCard({ t, flow, systemType, isLoading }: EnergyFlowCardProps)
               </div>
               <div className="flow-legend">
                 <span><i className="dot seg-solar" />{t.flowSolarDirect} <b>{flow.coverage.solar.toFixed(1)}</b></span>
-                <span><i className="dot seg-battery" />{t.flowBattery} <b>{flow.coverage.battery.toFixed(1)}</b></span>
+                {systemType !== 'gridtied' && (
+                  <span><i className="dot seg-battery" />{t.flowBattery} <b>{flow.coverage.battery.toFixed(1)}</b></span>
+                )}
                 <span><i className="dot seg-grid" />{t.flowGrid} <b>{flow.coverage.grid.toFixed(1)}</b></span>
                 <span><i className="dot seg-unmet" />{t.flowUnmet} <b>{flow.coverage.unmet.toFixed(1)}</b></span>
               </div>
@@ -91,7 +93,9 @@ function EnergyFlowCard({ t, flow, systemType, isLoading }: EnergyFlowCardProps)
               </div>
               <div className="flow-legend">
                 <span><i className="dot seg-solar" />{t.flowSolarDirect} <b>{flow.destination.self.toFixed(1)}</b></span>
-                <span><i className="dot seg-battery" />{t.flowBattery} <b>{flow.destination.battery.toFixed(1)}</b></span>
+                {systemType !== 'gridtied' && (
+                  <span><i className="dot seg-battery" />{t.flowBattery} <b>{flow.destination.battery.toFixed(1)}</b></span>
+                )}
                 <span><i className="dot seg-export" />{t.flowExport} <b>{flow.destination.grid.toFixed(1)}</b></span>
                 <span><i className="dot seg-curtail" />{t.flowCurtailed} <b>{flow.destination.curtailed.toFixed(1)}</b></span>
               </div>
@@ -121,7 +125,7 @@ function EnergyFlowCard({ t, flow, systemType, isLoading }: EnergyFlowCardProps)
               <strong>{flow.exportTotal.toFixed(1)} kWh</strong>
             </div>
             <div className="flow-kpi">
-              <BatteryCharging size={15} />
+              <Zap size={15} />
               <span>{t.flowGrid}</span>
               <strong>{flow.importTotal.toFixed(1)} kWh</strong>
             </div>

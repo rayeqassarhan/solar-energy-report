@@ -285,7 +285,7 @@ export const createLoadScheduleInfographicBlob = async (
   );
   drawText(
     ctx,
-    `${t.infographicSystemFooter(settings.panelCount, settings.panelWattage, ((settings.panelCount * settings.panelWattage) / 1000).toFixed(2), settings.batteryCapacity)}`,
+    `${t.infographicSystemFooter(settings.panelCount, settings.panelWattage, ((settings.panelCount * settings.panelWattage) / 1000).toFixed(2), settings.systemType === 'gridtied' ? null : settings.batteryCapacity)}`,
     xStart,
     insightY + 118,
     '600 19px Cairo, sans-serif',

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'solar-assistant-v1.1.0';
+const CACHE_NAME = 'solar-assistant-v1.1.1';
 const PRECACHE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const SKIP_CACHE = ['/src/', '/@vite', '/@react-refresh', '/node_modules/'];
 

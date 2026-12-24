@@ -1152,7 +1152,9 @@ function App() {
             </div>
           </div>
           <div className="system-stats">
-            <div><BatteryCharging size={18} /><span>{t.batteryCapacityLabel}</span><strong>{settings.batteryCapacity} kWh</strong></div>
+            {settings.systemType !== 'gridtied' && (
+              <div><BatteryCharging size={18} /><span>{t.batteryCapacityLabel}</span><strong>{settings.batteryCapacity} kWh</strong></div>
+            )}
             <div><Sun size={18} /><span>{t.total7Days}</span><strong>{isLoading ? '--' : `${totalEnergy.toFixed(1)} kWh`}</strong></div>
             <div><Activity size={18} /><span>{t.dailyAverage}</span><strong>{isLoading ? '--' : `${(totalEnergy / Math.max(summaries.length, 1)).toFixed(1)} kWh`}</strong></div>
           </div>
@@ -1162,7 +1164,7 @@ function App() {
           </button>
         </section>
 
-        <EmergencySimulator t={t} batteryCapacity={settings.batteryCapacity} />
+        {settings.systemType !== 'gridtied' && <EmergencySimulator t={t} batteryCapacity={settings.batteryCapacity} />}
 
         <section className="card forecast-card">
           <div className="section-header forecast-header">
@@ -1453,10 +1455,17 @@ function App() {
                     <span>{t.panelWattageLabel}</span>
                     <input type="number" min="1" step="5" value={draftSettings.panelWattage} onChange={(event) => updateDraft('panelWattage', event.target.value)} />
                   </label>
-                  <label className="field">
-                    <span>{t.batteryInputLabel}</span>
-                    <input type="number" min="0" step="0.5" value={draftSettings.batteryCapacity} onChange={(event) => updateDraft('batteryCapacity', event.target.value)} />
-                  </label>
+                  {draftSettings.systemType === 'gridtied' ? (
+                    <p className="field-note grid-tied-note">
+                      <Zap size={15} />
+                      {t.gridTiedNoBattery}
+                    </p>
+                  ) : (
+                    <label className="field">
+                      <span>{t.batteryInputLabel}</span>
+                      <input type="number" min="0" step="0.5" value={draftSettings.batteryCapacity} onChange={(event) => updateDraft('batteryCapacity', event.target.value)} />
+                    </label>
+                  )}
                   {draftSettings.systemType !== 'gridtied' && (
                     <>
                       <label className="field">
