@@ -1,4 +1,4 @@
-import type { ApplianceId, CloudImpactLevel, EmergencyScenario, ForecastAlert, Language, LoadPresetId } from '@/types';
+import type { ApplianceKind, CloudImpactLevel, EmergencyScenario, ForecastAlert, Language, LoadPresetId, SystemType } from '@/types';
 
 export const DEFAULT_LOCATIONS: Record<Language, string> = {
   ar: 'المفرق، الأردن',
@@ -149,7 +149,57 @@ export type Translation = {
   deferGeneral: string;
   optimalAdvice: string;
   partialAdvice: (needed: string) => string;
-  appliances: Record<ApplianceId, { name: string; desc: string }>;
+  applianceKinds: Record<ApplianceKind, { name: string; desc: string }>;
+
+  // System type & battery knobs
+  systemTypeLabel: string;
+  systemTypeHint: string;
+  systemTypes: Record<SystemType, { label: string; short: string; desc: string }>;
+  batterySectionTitle: string;
+  batteryDodLabel: string;
+  batteryDodHelp: string;
+  batteryEfficiencyLabel: string;
+  batteryEfficiencyHelp: string;
+  batteryInitialSocLabel: string;
+  batteryInitialSocHelp: string;
+  batteryNotUsedHint: string;
+
+  // Appliance editor
+  appliancesSection: string;
+  appliancesSectionHint: string;
+  applianceAdd: string;
+  applianceNameLabel: string;
+  applianceNamePlaceholder: string;
+  applianceKindLabel: string;
+  appliancePowerLabel: string;
+  applianceDurationLabel: string;
+  applianceDailyKwh: (kwh: string) => string;
+  applianceRemove: string;
+  applianceLimitHint: string;
+  applianceManage: string;
+
+  // Energy flow card
+  flowTitle: string;
+  flowSubtitle: string;
+  flowConsumptionTitle: string;
+  flowProductionTitle: string;
+  flowSolarDirect: string;
+  flowBattery: string;
+  flowGrid: string;
+  flowUnmet: string;
+  flowExport: string;
+  flowCurtailed: string;
+  flowSelfConsumption: string;
+  flowSelfSufficiency: string;
+  flowLoadTotal: string;
+  flowSolarTotal: string;
+  flowBatteryCycle: (start: number, end: number) => string;
+  flowSocNow: (soc: number) => string;
+  flowNoteOffgrid: string;
+  flowNoteGridtied: string;
+  flowNoteHybrid: string;
+  flowEmpty: string;
+  flowSummary: (covered: string, total: string, pct: number) => string;
 
   // Editable load schedule
   loadPresetLabel: string;
@@ -257,7 +307,6 @@ export type Translation = {
   noForecasts: string;
 
   // Footer
-  sourceNote: string;
   shareDone: string;
   downloadDone: string;
   shareFailed: string;
@@ -280,7 +329,6 @@ export type Translation = {
   infographicChartTitle: string;
   infographicLoadsTitle: string;
   infographicSystemFooter: (count: number, watt: number, kwp: string, battery: number) => string;
-  infographicSourceFooter: string;
   infographicErrorNote: (margin: number) => string;
   infographicDeferBadge: string;
   infographicBestBadge: string;
@@ -405,12 +453,80 @@ export const translations: Record<Language, Translation> = {
     deferGeneral: 'فائض الطاقة منخفض؛ أجّل التشغيل أو قسّم الاستهلاك.',
     optimalAdvice: 'فائض شمسي كافٍ لتغطية التشغيل بالكامل دون ضغط على البطارية.',
     partialAdvice: (needed) => `يحتاج دعماً إضافياً يقارب ${needed} kWh من البطارية أو الشبكة.`,
-    appliances: {
+    applianceKinds: {
       washer: { name: 'الغسالة', desc: 'دورة غسيل كاملة' },
       dishwasher: { name: 'الجلاية', desc: 'غسيل وتجفيف' },
       water_heater: { name: 'سخان المياه', desc: 'تسخين كهربائي' },
       ev_charger: { name: 'شحن السيارة الكهربائية', desc: 'شحن منزلي متوسط' },
+      ac: { name: 'المكيف', desc: 'تبريد أو تدفئة' },
+      fridge: { name: 'الثلاجة', desc: 'تشغيل مستمر' },
+      oven: { name: 'الفرن الكهربائي', desc: 'طهي' },
+      pump: { name: 'مضخة المياه', desc: 'رفع أو ري' },
+      other: { name: 'جهاز آخر', desc: 'حمل مخصص' },
     },
+
+    systemTypeLabel: 'نوع نظام الطاقة',
+    systemTypeHint: 'اختر التوصيلة الفعلية لمنظومتك — يتغير بها حساب الفائض والبيع والشراء',
+    systemTypes: {
+      offgrid: {
+        label: 'منفصل عن الشبكة',
+        short: 'منفصل',
+        desc: 'الفائض يُخزَّن في البطارية ويُستهلك ليلاً منها، ولا بيع ولا شراء من الشبكة',
+      },
+      gridtied: {
+        label: 'متصل بالشبكة',
+        short: 'متصل',
+        desc: 'الفائض النهاري يُباع للشبكة، والاستهلاك الليلي يُشترى منها (بدون بطارية)',
+      },
+      hybrid: {
+        label: 'هايبرد',
+        short: 'هايبرد',
+        desc: 'يستهلك من الشمس ويخزّن الفائض، ويبيع ما زاد عن البطارية، ويشتري عند فراغها',
+      },
+    },
+    batterySectionTitle: 'إعدادات البطارية',
+    batteryDodLabel: 'عمق التفريغ المسموح (%)',
+    batteryDodHelp: 'النسبة القابلة للاستخدام من سعة البطارية قبل الفصل',
+    batteryEfficiencyLabel: 'الكفاءة الذهاب والعودة (%)',
+    batteryEfficiencyHelp: 'تشمل خسائر الشحن والتفريغ والتحويل',
+    batteryInitialSocLabel: 'نسبة الشحن بداية اليوم (%)',
+    batteryInitialSocHelp: 'نقطة البداية لشحن البطارية عند حساب تدفق الطاقة',
+    batteryNotUsedHint: 'النظام المتصل بالشبكة لا يستخدم بطارية، لذلك أُهملت هذه القيم في الحساب.',
+
+    appliancesSection: 'الأجهزة الكهربائية',
+    appliancesSectionHint: 'أضف أجهزتك وحدّد قدرتها ومدة تشغيلها — تُحسب ضمن استهلاك اليوم وخطة التشغيل',
+    applianceAdd: 'إضافة جهاز',
+    applianceNameLabel: 'اسم الجهاز',
+    applianceNamePlaceholder: 'اتركه فارغاً لاستخدام اسم النوع',
+    applianceKindLabel: 'النوع',
+    appliancePowerLabel: 'القدرة (kW)',
+    applianceDurationLabel: 'المدة (ساعة)',
+    applianceDailyKwh: (kwh) => `${kwh} kWh يومياً`,
+    applianceRemove: 'حذف',
+    applianceLimitHint: 'حتى ١٢ جهازاً، بقدرة قصوى ٢٠ kW ومدة ١٢ ساعة لكل جهاز.',
+    applianceManage: 'إدارة الأجهزة',
+
+    flowTitle: 'تدفق الطاقة اليوم',
+    flowSubtitle: 'كيف تُغطّى أحمالك، وأين يذهب كل كيلوواط تنتجه الألواح — حسب نوع النظام المختار',
+    flowConsumptionTitle: 'مصادر تغطية الاستهلاك',
+    flowProductionTitle: 'مصير الإنتاج الشمسي',
+    flowSolarDirect: 'شمسي مباشر',
+    flowBattery: 'من البطارية',
+    flowGrid: 'من الشبكة',
+    flowUnmet: 'غير مغطّى',
+    flowExport: 'مُصدَّر للشبكة',
+    flowCurtailed: 'فائض مُهدر',
+    flowSelfConsumption: 'نسبة الاستهلاك الذاتي',
+    flowSelfSufficiency: 'نسبة الاكتفاء الذاتي',
+    flowLoadTotal: 'إجمالي الاستهلاك',
+    flowSolarTotal: 'إجمالي الإنتاج',
+    flowBatteryCycle: (start, end) => `البطارية: تبدأ ${start}% وتنتهي ${end}%`,
+    flowSocNow: (soc) => `شحن البطارية الآن ${soc}%`,
+    flowNoteOffgrid: 'لا يوجد بيع ولا شراء من الشبكة؛ الفائض الذي يتجاوز البطارية يُهدر، والعجز الليلي يبقى غير مغطى.',
+    flowNoteGridtied: 'بدون بطارية: كل فائض نهاري يُباع، وكل استهلاك ليلي يُشترى من الشبكة.',
+    flowNoteHybrid: 'البطارية أولاً ثم الشبكة: يُباع الفائض عن البطارية نهاراً، ويُشترى النقص بعد فراغها ليلاً.',
+    flowEmpty: 'لا توجد بيانات كافية لحساب تدفق الطاقة.',
+    flowSummary: (covered, total, pct) => `غطّت المنظومة ${covered} من ${total} kWh (${pct}%)`,
 
     loadPresetLabel: 'خطة التشغيل المقترحة',
     loadPresets: {
@@ -563,7 +679,6 @@ export const translations: Record<Language, Translation> = {
     tableLoading: 'جاري تجهيز الجدول...',
     noForecasts: 'لا توجد توقعات متاحة حالياً.',
 
-    sourceNote: 'المصدر: Open‑Meteo Forecast API • بدون مفتاح API',
     shareDone: 'تم تجهيز الإنفوجرافيك للمشاركة.',
     downloadDone: 'تم تنزيل الإنفوجرافيك العمودي (9:16) للهاتف.',
     shareFailed: 'تعذر إنشاء الإنفوجرافيك حالياً. حاول مرة أخرى.',
@@ -585,7 +700,6 @@ export const translations: Record<Language, Translation> = {
     infographicChartTitle: 'الإنتاج المتوقع بالساعة (kWh)',
     infographicLoadsTitle: 'توصيات تشغيل الأحمال الثقيلة',
     infographicSystemFooter: (count, watt, kwp, battery) => `${count} لوح × ${watt}W = ${kwp} kWp • بطارية ${battery} kWh`,
-    infographicSourceFooter: 'المصدر: Open-Meteo API',
     infographicErrorNote: (margin) => `توقع تقديري • هامش الخطأ الاحتمالي ±${margin}%`,
     infographicDeferBadge: 'تأجيل',
     infographicBestBadge: 'الأفضل',
@@ -707,12 +821,80 @@ export const translations: Record<Language, Translation> = {
     deferGeneral: 'Low surplus forecast; postpone or split consumption.',
     optimalAdvice: 'Sufficient solar surplus to run without draining the battery.',
     partialAdvice: (needed) => `Needs ~${needed} kWh support from battery or grid.`,
-    appliances: {
+    applianceKinds: {
       washer: { name: 'Washing Machine', desc: 'Full wash cycle' },
       dishwasher: { name: 'Dishwasher', desc: 'Wash & heat dry' },
       water_heater: { name: 'Water Heater', desc: 'Electric tank boost' },
       ev_charger: { name: 'EV Charger', desc: 'Home Level 1/2 top-up' },
+      ac: { name: 'Air Conditioner', desc: 'Cooling or heating' },
+      fridge: { name: 'Refrigerator', desc: 'Continuous duty' },
+      oven: { name: 'Electric Oven', desc: 'Cooking' },
+      pump: { name: 'Water Pump', desc: 'Lifting or irrigation' },
+      other: { name: 'Other Appliance', desc: 'Custom load' },
     },
+
+    systemTypeLabel: 'Energy system type',
+    systemTypeHint: 'Pick how your system is actually wired — surplus, export and import change with it',
+    systemTypes: {
+      offgrid: {
+        label: 'Off-grid',
+        short: 'Off-grid',
+        desc: 'Surplus charges the battery and runs the night load; nothing is bought or sold',
+      },
+      gridtied: {
+        label: 'Grid-tied',
+        short: 'Grid-tied',
+        desc: 'Daytime surplus is sold to the grid; night consumption is bought back (no battery)',
+      },
+      hybrid: {
+        label: 'Hybrid',
+        short: 'Hybrid',
+        desc: 'Consumes solar, stores surplus, sells whatever the battery cannot take, buys when it is empty',
+      },
+    },
+    batterySectionTitle: 'Battery settings',
+    batteryDodLabel: 'Usable depth of discharge (%)',
+    batteryDodHelp: 'Share of the pack you allow the inverter to use before cutoff',
+    batteryEfficiencyLabel: 'Round-trip efficiency (%)',
+    batteryEfficiencyHelp: 'Accounts for charge, discharge and conversion losses',
+    batteryInitialSocLabel: 'State of charge at day start (%)',
+    batteryInitialSocHelp: 'Starting point for the daily flow simulation',
+    batteryNotUsedHint: 'A grid-tied system has no battery, so these values are ignored in the calculation.',
+
+    appliancesSection: 'Electrical appliances',
+    appliancesSectionHint: 'Add your own appliances with power and runtime — they feed the daily load and schedule',
+    applianceAdd: 'Add appliance',
+    applianceNameLabel: 'Appliance name',
+    applianceNamePlaceholder: 'Leave empty to use the type name',
+    applianceKindLabel: 'Type',
+    appliancePowerLabel: 'Power (kW)',
+    applianceDurationLabel: 'Duration (hours)',
+    applianceDailyKwh: (kwh) => `${kwh} kWh / day`,
+    applianceRemove: 'Remove',
+    applianceLimitHint: 'Up to 12 appliances, max 20 kW and 12 hours each.',
+    applianceManage: 'Manage appliances',
+
+    flowTitle: 'Energy flow today',
+    flowSubtitle: 'How your load is covered and where every kWh from the panels goes — based on the selected system type',
+    flowConsumptionTitle: 'Where consumption comes from',
+    flowProductionTitle: 'Where production goes',
+    flowSolarDirect: 'Direct solar',
+    flowBattery: 'From battery',
+    flowGrid: 'From grid',
+    flowUnmet: 'Unmet',
+    flowExport: 'Exported',
+    flowCurtailed: 'Curtailed',
+    flowSelfConsumption: 'Self-consumption',
+    flowSelfSufficiency: 'Self-sufficiency',
+    flowLoadTotal: 'Total consumption',
+    flowSolarTotal: 'Total production',
+    flowBatteryCycle: (start, end) => `Battery: starts ${start}% and ends ${end}%`,
+    flowSocNow: (soc) => `Battery now ${soc}%`,
+    flowNoteOffgrid: 'Nothing is bought or sold: surplus beyond the battery is curtailed, and night shortfall stays unmet.',
+    flowNoteGridtied: 'No battery: every daytime surplus is sold, and night consumption is bought from the grid.',
+    flowNoteHybrid: 'Battery first, then grid: excess beyond the battery is sold, and the rest is bought at night.',
+    flowEmpty: 'Not enough data to compute the energy flow.',
+    flowSummary: (covered, total, pct) => `System covered ${covered} of ${total} kWh (${pct}%)`,
 
     loadPresetLabel: 'Suggested schedule',
     loadPresets: {
@@ -865,7 +1047,6 @@ export const translations: Record<Language, Translation> = {
     tableLoading: 'Building forecast table...',
     noForecasts: 'No forecast data available.',
 
-    sourceNote: 'Source: Open‑Meteo Forecast API • No API key needed',
     shareDone: 'Infographic ready to share.',
     downloadDone: 'Vertical mobile infographic (9:16) downloaded.',
     shareFailed: 'Could not generate infographic right now. Please try again.',
@@ -887,7 +1068,6 @@ export const translations: Record<Language, Translation> = {
     infographicChartTitle: 'Hourly Forecast Output (kWh)',
     infographicLoadsTitle: 'Optimal Heavy Load Windows',
     infographicSystemFooter: (count, watt, kwp, battery) => `${count} panels × ${watt}W = ${kwp} kWp • ${battery} kWh battery`,
-    infographicSourceFooter: 'Source: Open-Meteo API',
     infographicErrorNote: (margin) => `Estimate only • Expected error margin ±${margin}%`,
     infographicDeferBadge: 'Defer',
     infographicBestBadge: 'Best',

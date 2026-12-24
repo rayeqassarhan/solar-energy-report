@@ -5,14 +5,18 @@ import {
   Clock,
   Flame,
   Info,
+  Plug,
+  Refrigerator,
   Share2,
+  SlidersHorizontal,
+  Snowflake,
   Sparkles,
   TriangleAlert,
   UtensilsCrossed,
   Wand2,
   WashingMachine,
 } from 'lucide-react';
-import type { ApplianceId, DaySummary, LoadPlanSource, LoadPresetId, PlannedLoad } from '@/types';
+import type { ApplianceKind, DaySummary, LoadPlanSource, LoadPresetId, PlannedLoad } from '@/types';
 import type { Translation } from '@/i18n';
 import { LOAD_PRESETS, hourOptionsFor, summarizePlan } from '@/utils/loadPlanner';
 
@@ -29,14 +33,15 @@ type SmartLoadAdvisorProps = {
   loads: PlannedLoad[];
   planSource: LoadPlanSource;
   onApplyPreset: (preset: LoadPresetId) => void;
-  onChangeStart: (id: ApplianceId, index: number) => void;
-  onAutoPick: (id: ApplianceId) => void;
+  onChangeStart: (id: string, index: number) => void;
+  onAutoPick: (id: string) => void;
   onShare: () => void;
+  onManageAppliances: () => void;
   isSharing: boolean;
 };
 
-const getApplianceIcon = (id: ApplianceId) => {
-  switch (id) {
+const getApplianceIcon = (kind: ApplianceKind) => {
+  switch (kind) {
     case 'washer':
       return WashingMachine;
     case 'dishwasher':
@@ -45,6 +50,14 @@ const getApplianceIcon = (id: ApplianceId) => {
       return Flame;
     case 'ev_charger':
       return Car;
+    case 'ac':
+      return Snowflake;
+    case 'fridge':
+      return Refrigerator;
+    case 'pump':
+      return Plug;
+    default:
+      return Plug;
   }
 };
 
@@ -64,6 +77,7 @@ function SmartLoadAdvisor({
   onChangeStart,
   onAutoPick,
   onShare,
+  onManageAppliances,
   isSharing,
 }: SmartLoadAdvisorProps) {
   const moodText = mood === 'optimal'
@@ -88,6 +102,10 @@ function SmartLoadAdvisor({
             <span>{t.advisorSurplusLabel}</span>
             <strong>{isLoading ? '--' : `${(selectedDay?.surplusTotal ?? 0).toFixed(1)} kWh`}</strong>
           </div>
+          <button type="button" className="ghost-action" onClick={onManageAppliances}>
+            <SlidersHorizontal size={14} />
+            <span>{t.applianceManage}</span>
+          </button>
         </div>
       </div>
 
@@ -166,7 +184,7 @@ function SmartLoadAdvisor({
                 const width = (load.durationHours / 24) * 100;
                 return (
                   <div className="plan-timeline-row" key={load.id}>
-                    <span className="plan-timeline-name">{t.appliances[load.id].name}</span>
+                    <span className="plan-timeline-name">{load.name}</span>
                     <div className="plan-timeline-track">
                       <i
                         className={`plan-block status-${load.status}`}
@@ -188,8 +206,7 @@ function SmartLoadAdvisor({
 
           <div className="appliances-grid">
             {loads.map((load) => {
-              const Icon = getApplianceIcon(load.id);
-              const info = t.appliances[load.id];
+              const Icon = getApplianceIcon(load.kind);
               const statusLabel = load.status === 'optimal'
                 ? t.statusOptimal
                 : load.status === 'partial'
@@ -203,8 +220,8 @@ function SmartLoadAdvisor({
                       <Icon size={19} />
                     </div>
                     <div className="appliance-title">
-                      <strong>{info.name}</strong>
-                      <small>{info.desc} • {load.powerKw} kW</small>
+                      <strong>{load.name}</strong>
+                      <small>{load.desc} • {load.powerKw} kW • {load.requiredKwh.toFixed(1)} kWh</small>
                     </div>
                     <span className={`status-badge badge-${load.status}`}>{statusLabel}</span>
                   </div>
@@ -218,7 +235,7 @@ function SmartLoadAdvisor({
                       onChange={(event) => onChangeStart(load.id, Number(event.target.value))}
                       disabled={!selectedDay}
                     >
-                      {(selectedDay ? hourOptionsFor(selectedDay, load.id) : []).map((option) => (
+                      {(selectedDay ? hourOptionsFor(selectedDay, load.durationHours) : []).map((option) => (
                         <option key={option.index} value={option.index}>{option.label}</option>
                       ))}
                     </select>

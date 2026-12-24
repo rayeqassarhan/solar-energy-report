@@ -17,6 +17,8 @@ import {
   MapPin,
   Moon,
   PanelTop,
+  Plug,
+  Plus,
   RefreshCw,
   Save,
   Settings2,
@@ -27,12 +29,14 @@ import {
   Sunrise,
   Sunset,
   ThermometerSun,
+  Trash2,
   TriangleAlert,
   Wind,
   X,
   Zap,
 } from 'lucide-react';
 import LocationMap from '@/components/LocationMap';
+import EnergyFlowCard from '@/components/EnergyFlowCard';
 import SmartLoadAdvisor from '@/components/SmartLoadAdvisor';
 import EmergencySimulator from '@/components/EmergencySimulator';
 import {
@@ -42,7 +46,8 @@ import {
   translations,
 } from '@/i18n';
 import type {
-  ApplianceId,
+  Appliance,
+  ApplianceKind,
   DaySummary,
   ForecastResponse,
   ForecastSnapshot,
@@ -52,24 +57,31 @@ import type {
   LoadPresetId,
   LoadRecommendation,
   SystemSettings,
+  SystemType,
 } from '@/types';
 import { createDailyInfographicBlob } from '@/utils/infographic';
 import { createLoadScheduleInfographicBlob } from '@/utils/loadInfographic';
 import { CLOUD_PALETTE, OUTPUT_PALETTE, cloudColor, outputColor } from '@/utils/chartColors';
+import { simulateEnergyFlow } from '@/utils/energyFlow';
+import { applianceKwh } from '@/utils/appliances';
 import {
   bestStartFor,
   buildPlannedLoads,
   buildPresetStarts,
 } from '@/utils/loadPlanner';
 import {
+  APPLIANCE_KINDS,
   buildSummaries,
   computeLoadRecommendations,
+  DEFAULT_APPLIANCES,
   DEFAULT_SETTINGS,
   detectForecastAlerts,
   findBestDay,
   isForecastResponse,
   isValidSettings,
   LANG_KEY,
+  MAX_APPLIANCES,
+  normalizeAppliances,
   readStoredLanguage,
   readStoredSettings,
   readStoredSnapshot,
@@ -126,7 +138,7 @@ function App() {
   const [shareMessage, setShareMessage] = useState<string>('');
 
   const [planSource, setPlanSource] = useState<LoadPlanSource>('smart');
-  const [manualStarts, setManualStarts] = useState<Partial<Record<ApplianceId, number>>>({});
+  const [manualStarts, setManualStarts] = useState<Partial<Record<string, number>>>({});
   const [isLoadShareOpen, setIsLoadShareOpen] = useState<boolean>(false);
   const [isGeneratingLoadPlan, setIsGeneratingLoadPlan] = useState<boolean>(false);
   const [loadPlanBlob, setLoadPlanBlob] = useState<Blob | null>(null);
@@ -286,33 +298,40 @@ function App() {
   );
 
   const loadPlan = useMemo(
-    () => computeLoadRecommendations(selectedDay, summaries, settings),
-    [selectedDay, summaries, settings],
+    () => computeLoadRecommendations(selectedDay, summaries, settings, t),
+    [selectedDay, summaries, settings, t],
   );
 
   const smartStarts = useMemo(() => {
-    const map: Partial<Record<ApplianceId, number>> = {};
+    const map: Partial<Record<string, number>> = {};
     loadPlan.items.forEach((item) => {
       map[item.id] = item.startHourIndex;
     });
     return map;
   }, [loadPlan]);
 
-  const effectiveStarts = useMemo<Partial<Record<ApplianceId, number>>>(
+  const effectiveStarts = useMemo<Partial<Record<string, number>>>(
     () => (planSource === 'custom' || !selectedDay
       ? manualStarts
-      : buildPresetStarts(selectedDay, planSource, smartStarts)),
-    [planSource, manualStarts, selectedDay, smartStarts],
+      : buildPresetStarts(selectedDay, planSource, settings.appliances, smartStarts)),
+    [planSource, manualStarts, selectedDay, smartStarts, settings.appliances],
   );
 
   const plannedLoads = useMemo(
-    () => buildPlannedLoads(selectedDay, effectiveStarts, t),
-    [selectedDay, effectiveStarts, t],
+    () => buildPlannedLoads(selectedDay, effectiveStarts, settings.appliances, t),
+    [selectedDay, effectiveStarts, settings.appliances, t],
+  );
+
+  const energyFlow = useMemo(
+    () => simulateEnergyFlow(selectedDay, settings, plannedLoads),
+    [selectedDay, settings, plannedLoads],
   );
 
   const posterRecommendations = useMemo<LoadRecommendation[]>(
     () => plannedLoads.map((load) => ({
       id: load.id,
+      name: load.name,
+      kind: load.kind,
       powerKw: load.powerKw,
       durationHours: load.durationHours,
       requiredKwh: load.requiredKwh,
@@ -434,7 +453,7 @@ function App() {
     setManualStarts({});
   };
 
-  const changeStart = (id: ApplianceId, index: number): void => {
+  const changeStart = (id: string, index: number): void => {
     setManualStarts((current) => ({
       ...(planSource === 'custom' ? current : effectiveStarts),
       [id]: index,
@@ -442,11 +461,12 @@ function App() {
     setPlanSource('custom');
   };
 
-  const autoPickStart = (id: ApplianceId): void => {
-    if (!selectedDay) {
+  const autoPickStart = (id: string): void => {
+    const appliance = settings.appliances.find((item) => item.id === id);
+    if (!selectedDay || !appliance) {
       return;
     }
-    changeStart(id, bestStartFor(selectedDay, id));
+    changeStart(id, bestStartFor(selectedDay, appliance));
   };
 
   const toggleLanguage = (): void => {
@@ -456,6 +476,48 @@ function App() {
   const openSettings = (): void => {
     setDraftSettings(settings);
     setIsSettingsOpen(true);
+  };
+
+  const setDraftSystemType = (systemType: SystemType): void => {
+    setDraftSettings((current) => ({ ...current, systemType }));
+  };
+
+  const updateDraftAppliance = (id: string, patch: Partial<Appliance>): void => {
+    setDraftSettings((current) => ({
+      ...current,
+      appliances: current.appliances.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+    }));
+  };
+
+  const updateDraftApplianceNumber = (id: string, key: 'powerKw' | 'durationHours', value: string): void => {
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) {
+      return;
+    }
+    updateDraftAppliance(id, { [key]: parsed });
+  };
+
+  const addDraftAppliance = (): void => {
+    setDraftSettings((current) => {
+      if (current.appliances.length >= MAX_APPLIANCES) {
+        return current;
+      }
+      const next: Appliance = {
+        id: `custom-${Date.now().toString(36)}-${current.appliances.length}`,
+        name: '',
+        powerKw: 1,
+        durationHours: 1,
+        kind: 'other',
+      };
+      return { ...current, appliances: [...current.appliances, next] };
+    });
+  };
+
+  const removeDraftAppliance = (id: string): void => {
+    setDraftSettings((current) => {
+      const remaining = current.appliances.filter((item) => item.id !== id);
+      return { ...current, appliances: remaining.length > 0 ? remaining : DEFAULT_APPLIANCES };
+    });
   };
 
   const updateDraft = (key: keyof SystemSettings, value: string): void => {
@@ -505,21 +567,26 @@ function App() {
   };
 
   const applySettings = (): void => {
-    if (!isValidSettings(draftSettings)) {
+    const cleaned: SystemSettings = {
+      ...draftSettings,
+      appliances: normalizeAppliances(draftSettings.appliances),
+    };
+    if (!isValidSettings(cleaned)) {
       setErrorMessage(t.invalidSettings);
       return;
     }
     try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(draftSettings));
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(cleaned));
     } catch {
       setErrorMessage(t.storageError);
       return;
     }
-    const coordsChanged = draftSettings.latitude !== settings.latitude || draftSettings.longitude !== settings.longitude;
+    const coordsChanged = cleaned.latitude !== settings.latitude || cleaned.longitude !== settings.longitude;
     if (coordsChanged) {
       setPreviousSnapshot(null);
     }
-    setSettings(draftSettings);
+    setSettings(cleaned);
+    setManualStarts({});
     setIsSettingsOpen(false);
     setHoveredHour(null);
   };
@@ -1053,6 +1120,8 @@ function App() {
           </div>
         </section>
 
+        <EnergyFlowCard t={t} flow={energyFlow} systemType={settings.systemType} isLoading={isLoading} />
+
         <SmartLoadAdvisor
           t={t}
           selectedDay={selectedDay}
@@ -1069,6 +1138,7 @@ function App() {
           onChangeStart={changeStart}
           onAutoPick={autoPickStart}
           onShare={() => void openLoadPlanPreview()}
+          onManageAppliances={openSettings}
           isSharing={isGeneratingLoadPlan}
         />
 
@@ -1179,7 +1249,6 @@ function App() {
             <LocateFixed size={15} />
             {localizedLocation} • {t.liveUpdatedPrefix} {lastUpdated ? formatClock(lastUpdated, lang) : '—'}
           </span>
-          <span>{t.sourceNote}</span>
           <span className="share-feedback" role="status">{shareMessage}</span>
           <div className="footer-actions">
             <button
@@ -1350,6 +1419,27 @@ function App() {
                     <span>{t.systemSectionHint}</span>
                   </div>
                 </div>
+                <div className="system-type-block">
+                  <span className="field-inline-label">{t.systemTypeLabel}</span>
+                  <div className="system-type-picker" role="group" aria-label={t.systemTypeLabel}>
+                    {(['offgrid', 'gridtied', 'hybrid'] as SystemType[]).map((type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        className={`system-type-option ${draftSettings.systemType === type ? 'selected' : ''}`}
+                        aria-pressed={draftSettings.systemType === type}
+                        onClick={() => setDraftSystemType(type)}
+                      >
+                        <span className="system-type-option-head">
+                          {type === 'offgrid' ? <BatteryCharging size={17} /> : type === 'gridtied' ? <Zap size={17} /> : <Sun size={17} />}
+                          <strong>{t.systemTypes[type].label}</strong>
+                        </span>
+                        <small>{t.systemTypes[type].desc}</small>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="field-help">{t.systemTypeHint}</p>
+                </div>
                 <div className="settings-grid">
                   <label className="field">
                     <span>{t.panelCountLabel}</span>
@@ -1363,6 +1453,25 @@ function App() {
                     <span>{t.batteryInputLabel}</span>
                     <input type="number" min="0" step="0.5" value={draftSettings.batteryCapacity} onChange={(event) => updateDraft('batteryCapacity', event.target.value)} />
                   </label>
+                  {draftSettings.systemType !== 'gridtied' && (
+                    <>
+                      <label className="field">
+                        <span>{t.batteryDodLabel}</span>
+                        <input type="number" min="10" max="100" step="1" value={draftSettings.batteryDepthOfDischarge} onChange={(event) => updateDraft('batteryDepthOfDischarge', event.target.value)} />
+                        <small className="field-help">{t.batteryDodHelp}</small>
+                      </label>
+                      <label className="field">
+                        <span>{t.batteryEfficiencyLabel}</span>
+                        <input type="number" min="50" max="100" step="1" value={draftSettings.batteryEfficiency} onChange={(event) => updateDraft('batteryEfficiency', event.target.value)} />
+                        <small className="field-help">{t.batteryEfficiencyHelp}</small>
+                      </label>
+                      <label className="field">
+                        <span>{t.batteryInitialSocLabel}</span>
+                        <input type="number" min="0" max="100" step="5" value={draftSettings.batteryInitialSoc} onChange={(event) => updateDraft('batteryInitialSoc', event.target.value)} />
+                        <small className="field-help">{t.batteryInitialSocHelp}</small>
+                      </label>
+                    </>
+                  )}
                   <label className="field">
                     <span>{t.baseLoadInputLabel}</span>
                     <input type="number" min="0" max="15" step="0.05" value={draftSettings.baseLoadKw} onChange={(event) => updateDraft('baseLoadKw', event.target.value)} />
@@ -1387,6 +1496,90 @@ function App() {
                     <input type="number" min="0" max="2" step="0.05" value={draftSettings.temperatureCoefficient} onChange={(event) => updateDraft('temperatureCoefficient', event.target.value)} />
                     <small className="field-help">{t.tempCoeffHelp}</small>
                   </label>
+                </div>
+                {draftSettings.systemType === 'gridtied' && (
+                  <p className="field-help">{t.batteryNotUsedHint}</p>
+                )}
+              </div>
+
+              <div className="settings-section">
+                <div className="settings-section-title">
+                  <Plug size={18} />
+                  <div>
+                    <strong>{t.appliancesSection}</strong>
+                    <span>{t.appliancesSectionHint}</span>
+                  </div>
+                </div>
+                <div className="appliance-editor">
+                  {draftSettings.appliances.map((appliance) => (
+                    <div className="appliance-edit-row" key={appliance.id}>
+                      <label className="field">
+                        <span>{t.applianceKindLabel}</span>
+                        <select
+                          value={appliance.kind}
+                          onChange={(event) => updateDraftAppliance(appliance.id, { kind: event.target.value as ApplianceKind })}
+                        >
+                          {APPLIANCE_KINDS.map((kind) => (
+                            <option key={kind} value={kind}>{t.applianceKinds[kind].name}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="field">
+                        <span>{t.applianceNameLabel}</span>
+                        <input
+                          value={appliance.name ?? ''}
+                          placeholder={t.applianceKinds[appliance.kind].name}
+                          maxLength={40}
+                          onChange={(event) => updateDraftAppliance(appliance.id, { name: event.target.value })}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>{t.appliancePowerLabel}</span>
+                        <input
+                          type="number"
+                          min="0.05"
+                          max="20"
+                          step="0.05"
+                          value={appliance.powerKw}
+                          onChange={(event) => updateDraftApplianceNumber(appliance.id, 'powerKw', event.target.value)}
+                        />
+                      </label>
+                      <label className="field">
+                        <span>{t.applianceDurationLabel}</span>
+                        <input
+                          type="number"
+                          min="0.5"
+                          max="12"
+                          step="0.5"
+                          value={appliance.durationHours}
+                          onChange={(event) => updateDraftApplianceNumber(appliance.id, 'durationHours', event.target.value)}
+                        />
+                      </label>
+                      <div className="appliance-edit-meta">
+                        <small>{t.applianceDailyKwh(applianceKwh(appliance).toFixed(2))}</small>
+                        <button
+                          type="button"
+                          className="icon-danger"
+                          onClick={() => removeDraftAppliance(appliance.id)}
+                          aria-label={t.applianceRemove}
+                          title={t.applianceRemove}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="appliance-editor-footer">
+                  <button
+                    type="button"
+                    className="outline-action"
+                    onClick={addDraftAppliance}
+                    disabled={draftSettings.appliances.length >= MAX_APPLIANCES}
+                  >
+                    <Plus size={15} /> {t.applianceAdd}
+                  </button>
+                  <small className="field-help">{t.applianceLimitHint}</small>
                 </div>
               </div>
             </div>

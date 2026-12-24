@@ -41,6 +41,9 @@ export const createLoadScheduleInfographicBlob = async (
   const xStart = isRtl ? canvas.width - pad : pad;
   const locName = formatLocalizedLocation(settings.locationName, lang);
   const summary = summarizePlan(loads);
+  // The fixed 1080x1920 layout has room for four appliance rows; extras are summarised as a count.
+  const shownLoads = loads.slice(0, 4);
+  const hiddenCount = loads.length - shownLoads.length;
   const planLabel = planSource === 'custom' ? t.loadCustomPreset : t.loadPresets[planSource].label;
 
   if ('direction' in ctx) {
@@ -135,8 +138,8 @@ export const createLoadScheduleInfographicBlob = async (
   ctx.fill();
   drawText(ctx, planLabel, (isRtl ? pad + 26 : pad + contentW - 176) + 75, timeY + 53, '700 19px Cairo, sans-serif', '#0b6b52', 'center');
 
-  const firstStart = Math.min(...loads.map((load) => day.hours[load.startHourIndex]?.hourOfDay ?? 8));
-  const lastEnd = Math.max(...loads.map((load) => day.hours[load.endHourIndex]?.hourOfDay ?? 18));
+  const firstStart = Math.min(...shownLoads.map((load) => day.hours[load.startHourIndex]?.hourOfDay ?? 8));
+  const lastEnd = Math.max(...shownLoads.map((load) => day.hours[load.endHourIndex]?.hourOfDay ?? 18));
   const domainStart = Math.max(0, Math.min(6, Math.floor(firstStart) - 1));
   const domainEnd = Math.min(24, Math.max(20, Math.ceil(lastEnd) + 1));
   const span = Math.max(1, domainEnd - domainStart);
@@ -155,18 +158,18 @@ export const createLoadScheduleInfographicBlob = async (
     const x = toX(hour);
     ctx.beginPath();
     ctx.moveTo(x, rowsTop - 8);
-    ctx.lineTo(x, rowsTop + rowH * loads.length + 4);
+    ctx.lineTo(x, rowsTop + rowH * shownLoads.length + 4);
     ctx.stroke();
   }
 
-  loads.forEach((load, index) => {
+  shownLoads.forEach((load, index) => {
     const rowY = rowsTop + index * rowH;
     const startHour = day.hours[load.startHourIndex]?.hourOfDay ?? 0;
     const endHour = Math.min(24, startHour + load.durationHours);
     const nameX = isRtl ? trackRight + labelW : pad + 40;
     const nameAlign: CanvasTextAlign = isRtl ? 'right' : 'left';
 
-    drawText(ctx, t.appliances[load.id].name, nameX, rowY + 34, '700 22px Cairo, sans-serif', '#123c4a', nameAlign);
+    drawText(ctx, load.name, nameX, rowY + 34, '700 22px Cairo, sans-serif', '#123c4a', nameAlign);
 
     const x1 = toX(startHour);
     const x2 = Math.max(toX(endHour), x1 + 44);
@@ -188,7 +191,7 @@ export const createLoadScheduleInfographicBlob = async (
     );
   });
 
-  const axisY = rowsTop + rowH * loads.length + 24;
+  const axisY = rowsTop + rowH * shownLoads.length + 24;
   for (let hour = Math.ceil(domainStart / 2) * 2; hour <= domainEnd; hour += 2) {
     drawText(ctx, `${hour}:00`, toX(hour), axisY, '600 16px "Space Grotesk", sans-serif', '#7d9591', 'center');
   }
@@ -196,7 +199,7 @@ export const createLoadScheduleInfographicBlob = async (
   // Per-appliance reasons card
   const loadsY = 955;
   const rowCardH = 148;
-  const loadsH = 70 + rowCardH * loads.length;
+  const loadsH = 70 + rowCardH * shownLoads.length;
   drawRoundedRect(ctx, pad, loadsY, contentW, loadsH, 26);
   ctx.fillStyle = '#ffffff';
   ctx.fill();
@@ -206,7 +209,7 @@ export const createLoadScheduleInfographicBlob = async (
 
   drawText(ctx, t.loadInfoWhy, xStart, loadsY + 46, '800 28px Cairo, sans-serif', '#0b3b4a', startAlign);
 
-  loads.forEach((load, index) => {
+  shownLoads.forEach((load, index) => {
     const rowY = loadsY + 66 + index * rowCardH;
     const colors = STATUS_COLORS[load.status];
     drawRoundedRect(ctx, pad + 22, rowY, contentW - 44, rowCardH - 14, 18);
@@ -214,7 +217,7 @@ export const createLoadScheduleInfographicBlob = async (
     ctx.fill();
 
     const nameX = isRtl ? pad + contentW - 44 : pad + 44;
-    drawText(ctx, t.appliances[load.id].name, nameX, rowY + 36, '800 23px Cairo, sans-serif', '#123c4a', startAlign);
+    drawText(ctx, load.name, nameX, rowY + 36, '800 23px Cairo, sans-serif', '#123c4a', startAlign);
     drawText(
       ctx,
       `${load.startLabel} – ${load.endLabel}  •  ${load.powerKw} kW`,
@@ -248,6 +251,18 @@ export const createLoadScheduleInfographicBlob = async (
       );
     });
   });
+
+  if (hiddenCount > 0) {
+    drawText(
+      ctx,
+      `+${hiddenCount}`,
+      isRtl ? pad + 40 : pad + contentW - 40,
+      loadsY + 46,
+      '800 22px "Space Grotesk", Cairo, sans-serif',
+      '#7d9591',
+      isRtl ? 'left' : 'right',
+    );
+  }
 
   // Day insights strip
   const insightY = loadsY + loadsH + 28;
@@ -284,7 +299,7 @@ export const createLoadScheduleInfographicBlob = async (
   drawText(ctx, t.loadInfoFooter, canvas.width / 2, 1858, '700 22px Cairo, sans-serif', '#ffffff', 'center');
   drawText(
     ctx,
-    `${t.infographicSourceFooter}  •  ${WATERMARK_TEXT}`,
+    WATERMARK_TEXT,
     canvas.width / 2,
     1896,
     '500 18px "Space Grotesk", Cairo, sans-serif',
