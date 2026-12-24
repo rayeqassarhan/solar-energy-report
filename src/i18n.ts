@@ -328,7 +328,7 @@ export type Translation = {
   infographicWindLabel: string;
   infographicChartTitle: string;
   infographicLoadsTitle: string;
-  infographicSystemFooter: (count: number, watt: number, kwp: string, battery: number) => string;
+  infographicSystemFooter: (count: number, watt: number, kwp: string, battery: number | null) => string;
   infographicErrorNote: (margin: number) => string;
   infographicDeferBadge: string;
   infographicBestBadge: string;
@@ -350,6 +350,7 @@ export type Translation = {
   panelCountLabel: string;
   panelWattageLabel: string;
   batteryInputLabel: string;
+  gridTiedNoBattery: string;
   baseLoadInputLabel: string;
   baseLoadHelp: string;
   tiltLabel: string;
@@ -545,7 +546,7 @@ export const translations: Record<Language, Translation> = {
     loadShareModalNote: 'ملصق عمودي 1080×1920 جاهز للإرسال على واتساب مع سبب اختيار كل وقت.',
     loadPlanSummary: (covered, total, pct) => `التغطية الشمسية للخطة: ${covered} من ${total} kWh (${pct}%)`,
     loadPlanGridNote: (kwh) => `يُسحب ${kwh} kWh من البطارية أو الشبكة`,
-    loadReasonFullSolar: 'الفائض الشمسي يغطي الجهاز بالكامل دون سحب من البطارية.',
+    loadReasonFullSolar: 'الفائض الشمسي يغطي الجهاز بالكامل دون سحب من البطارية أو الشبكة.',
     loadReasonPartialSolar: (kwh) => `تغطية شمسية جيدة، والفارق ${kwh} kWh يُسحب من البطارية أو الشبكة.`,
     loadReasonLowSurplus: (kwh) => `الفائض ضعيف في هذه الساعة؛ يحتاج ${kwh} kWh إضافية — جرّب وقتاً أقرب للظهيرة.`,
     loadReasonPeak: (time) => `يتقاطع مع ذروة الإنتاج (${time}).`,
@@ -699,7 +700,7 @@ export const translations: Record<Language, Translation> = {
     infographicWindLabel: 'الرياح',
     infographicChartTitle: 'الإنتاج المتوقع بالساعة (kWh)',
     infographicLoadsTitle: 'توصيات تشغيل الأحمال الثقيلة',
-    infographicSystemFooter: (count, watt, kwp, battery) => `${count} لوح × ${watt}W = ${kwp} kWp • بطارية ${battery} kWh`,
+    infographicSystemFooter: (count, watt, kwp, battery) => `${count} لوح × ${watt}W = ${kwp} kWp${battery === null ? '' : ` • بطارية ${battery} kWh`}`,
     infographicErrorNote: (margin) => `توقع تقديري • هامش الخطأ الاحتمالي ±${margin}%`,
     infographicDeferBadge: 'تأجيل',
     infographicBestBadge: 'الأفضل',
@@ -720,6 +721,7 @@ export const translations: Record<Language, Translation> = {
     panelCountLabel: 'عدد الألواح',
     panelWattageLabel: 'قدرة اللوح (واط)',
     batteryInputLabel: 'حجم البطارية (kWh)',
+    gridTiedNoBattery: 'النظام المتصل بالشبكة يعمل بدون بطارية: الشبكة هي المخزن. لذلك لا يوجد حجم بطارية أو عمق تفريغ في هذا الوضع.',
     baseLoadInputLabel: 'الحمل الأساسي (kW)',
     baseLoadHelp: 'استهلاك المنزل الثابت (ثلاجة، راوتر، إنارة...)',
     tiltLabel: 'ميل الألواح (°)',
@@ -913,7 +915,7 @@ export const translations: Record<Language, Translation> = {
     loadShareModalNote: '1080×1920 portrait poster ready for WhatsApp, including the reason behind each slot.',
     loadPlanSummary: (covered, total, pct) => `Plan solar coverage: ${covered} of ${total} kWh (${pct}%)`,
     loadPlanGridNote: (kwh) => `${kwh} kWh drawn from battery or grid`,
-    loadReasonFullSolar: 'Solar surplus covers this appliance fully — nothing pulled from the battery.',
+    loadReasonFullSolar: 'Solar surplus covers this appliance fully — nothing pulled from the battery or the grid.',
     loadReasonPartialSolar: (kwh) => `Good solar coverage; the remaining ${kwh} kWh comes from battery or grid.`,
     loadReasonLowSurplus: (kwh) => `Surplus is thin at this hour; needs ${kwh} kWh extra — try closer to midday.`,
     loadReasonPeak: (time) => `Overlaps the production peak (${time}).`,
@@ -1067,7 +1069,7 @@ export const translations: Record<Language, Translation> = {
     infographicWindLabel: 'Wind',
     infographicChartTitle: 'Hourly Forecast Output (kWh)',
     infographicLoadsTitle: 'Optimal Heavy Load Windows',
-    infographicSystemFooter: (count, watt, kwp, battery) => `${count} panels × ${watt}W = ${kwp} kWp • ${battery} kWh battery`,
+    infographicSystemFooter: (count, watt, kwp, battery) => `${count} panels × ${watt}W = ${kwp} kWp${battery === null ? '' : ` • ${battery} kWh battery`}`,
     infographicErrorNote: (margin) => `Estimate only • Expected error margin ±${margin}%`,
     infographicDeferBadge: 'Defer',
     infographicBestBadge: 'Best',
@@ -1088,6 +1090,7 @@ export const translations: Record<Language, Translation> = {
     panelCountLabel: 'Panel Count',
     panelWattageLabel: 'Panel Wattage (W)',
     batteryInputLabel: 'Battery Size (kWh)',
+    gridTiedNoBattery: 'A grid-tied system runs without a battery: the grid is the buffer, so there is no battery size or depth of discharge here.',
     baseLoadInputLabel: 'Base Load (kW)',
     baseLoadHelp: 'Always-on home draw (fridge, router, lights...)',
     tiltLabel: 'Tilt Angle (°)',

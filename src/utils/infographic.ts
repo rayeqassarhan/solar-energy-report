@@ -338,7 +338,7 @@ export const createDailyInfographicBlob = async (
 
   drawText(
     ctx,
-    t.infographicSystemFooter(settings.panelCount, settings.panelWattage, systemKwp.toFixed(2), settings.batteryCapacity),
+    t.infographicSystemFooter(settings.panelCount, settings.panelWattage, systemKwp.toFixed(2), settings.systemType === 'gridtied' ? null : settings.batteryCapacity),
     canvas.width / 2,
     1858,
     '700 22px Cairo, "Space Grotesk", sans-serif',
