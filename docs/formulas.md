@@ -368,4 +368,7 @@ batteryCapacity 0–500 kWh              temperatureCoefficient 0–2 %/°C
 - الإشعاع والحرارة والغيوم والأمطار والرياح: Open-Meteo Forecast API، باستخدام `global_tilted_irradiance` المحسوبة على ميل واتجاه الألواح في الإعدادات.
 - بلاطات الخريطة: OpenStreetMap عبر Leaflet.
 
+مستندات مرتبطة: [`flowcharts.md`](./flowcharts.md) لمخططات سير العمليات،
+و[`algorithms.md`](./algorithms.md) للخطوات الخوارزمية والتعقيد.
+
 آخر تحديث: v1.2.0
