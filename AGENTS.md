@@ -26,6 +26,7 @@
 ## Docs
 
 - `docs/formulas.md` — Arabic reference for every equation in the app (hourly energy, temperature derating, error margin, battery SOC, self-consumption/sufficiency, planner scoring, alert thresholds) plus a section on the model's simplifications. Update it when a formula changes.
+- `README.md` — user-facing overview (features, diagrams, quick start, documentation index, model limits, English summary). Keep the version badge and the diagram in sync with `src/version.ts` and the code.
 - `docs/flowcharts.md` — Mermaid flowcharts and sequence diagrams for boot, forecast fetch/validation, the data pipeline, settings save, load planning, energy flow, the emergency simulator, poster export, and the service worker.
 - `docs/algorithms.md` — Arabic pseudocode for every algorithm with inputs, outputs, edge cases and complexity (`normalizeAppliances`, `sanitizeSettings`, `buildSummaries`, `simulateEnergyFlow`, planner scoring, alerts, simulator, chart mapping, cache strategy).
 
