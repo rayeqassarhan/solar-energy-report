@@ -998,3 +998,12 @@ td:first-child small { color: var(--neutral-500); font-size: 9.5px; }
 }
 .grid-tied-note svg { flex-shrink: 0; margin-top: 2px; }
 [data-theme='dark'] .grid-tied-note { color: #8fe3cd; background: #0d2b28; border-color: #1d4741; }
+
+.appliance-essential {
+  flex-direction: row; align-items: center; gap: 8px;
+}
+.appliance-essential input[type='checkbox'] {
+  width: 16px; height: 16px; accent-color: #0b7a63; cursor: pointer;
+}
+.appliance-essential .field-help { flex: 1 1 100%; }
+.appliance-edit-meta .icon-danger:disabled { opacity: .4; cursor: not-allowed; }

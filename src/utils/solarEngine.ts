@@ -92,6 +92,7 @@ const normalizeAppliance = (value: unknown, index: number): Appliance | null => 
     powerKw: Number(clampNumber(powerKw, 0.05, MAX_APPLIANCE_POWER_KW).toFixed(2)),
     durationHours: Number(clampNumber(Number.isFinite(durationHours) ? durationHours : 1, 0.5, MAX_APPLIANCE_HOURS).toFixed(2)),
     kind: isApplianceKind(raw.kind) ? raw.kind : fallbackKind,
+    ...(raw.essential === true ? { essential: true } : {}),
   };
 };
 
@@ -141,7 +142,8 @@ const isValidAppliance = (value: unknown): value is Appliance => {
     && (appliance.name === undefined || typeof appliance.name === 'string')
     && typeof appliance.powerKw === 'number' && appliance.powerKw > 0 && appliance.powerKw <= MAX_APPLIANCE_POWER_KW
     && typeof appliance.durationHours === 'number' && appliance.durationHours > 0 && appliance.durationHours <= MAX_APPLIANCE_HOURS
-    && isApplianceKind(appliance.kind);
+    && isApplianceKind(appliance.kind)
+    && (appliance.essential === undefined || typeof appliance.essential === 'boolean');
 };
 
 export const isValidSettings = (value: unknown): value is SystemSettings => {
@@ -168,6 +170,33 @@ export const isValidSettings = (value: unknown): value is SystemSettings => {
     && settings.appliances.length > 0
     && settings.appliances.length <= MAX_APPLIANCES
     && settings.appliances.every(isValidAppliance);
+};
+
+/**
+ * Clamps every numeric field into its valid range so a typo in the settings modal
+ * cannot leave the app with an unusable configuration.
+ */
+export const sanitizeSettings = (settings: SystemSettings): SystemSettings => {
+  const num = (value: number, fallback: number, min: number, max: number): number =>
+    Number.isFinite(value) ? Number(clampNumber(value, min, max).toFixed(2)) : fallback;
+  return {
+    ...settings,
+    latitude: num(settings.latitude, DEFAULT_SETTINGS.latitude, -90, 90),
+    longitude: num(settings.longitude, DEFAULT_SETTINGS.longitude, -180, 180),
+    panelCount: Math.round(num(settings.panelCount, DEFAULT_SETTINGS.panelCount, 1, 400)),
+    panelWattage: num(settings.panelWattage, DEFAULT_SETTINGS.panelWattage, 50, 1000),
+    batteryCapacity: num(settings.batteryCapacity, DEFAULT_SETTINGS.batteryCapacity, 0, 500),
+    baseLoadKw: num(settings.baseLoadKw, DEFAULT_SETTINGS.baseLoadKw, 0, 15),
+    tilt: num(settings.tilt, DEFAULT_SETTINGS.tilt, 0, 90),
+    azimuth: num(settings.azimuth, DEFAULT_SETTINGS.azimuth, -180, 180),
+    performanceRatio: num(settings.performanceRatio, DEFAULT_SETTINGS.performanceRatio, 1, 100),
+    temperatureCoefficient: num(settings.temperatureCoefficient, DEFAULT_SETTINGS.temperatureCoefficient, 0, 2),
+    systemType: isSystemType(settings.systemType) ? settings.systemType : DEFAULT_SETTINGS.systemType,
+    batteryDepthOfDischarge: num(settings.batteryDepthOfDischarge, DEFAULT_SETTINGS.batteryDepthOfDischarge, 10, 100),
+    batteryEfficiency: num(settings.batteryEfficiency, DEFAULT_SETTINGS.batteryEfficiency, 50, 100),
+    batteryInitialSoc: num(settings.batteryInitialSoc, DEFAULT_SETTINGS.batteryInitialSoc, 0, 100),
+    appliances: normalizeAppliances(settings.appliances),
+  };
 };
 
 export const readStoredSettings = (): SystemSettings => {
@@ -248,10 +277,19 @@ export const saveForecastSnapshot = (settings: SystemSettings, summaries: DaySum
   }
 };
 
+/** Nominal cell temperature at 800 W/m² and 20 °C ambient (standard panel rating). */
+export const NOCT_C = 45;
+
+/** Panels run ~25 °C above ambient in full sun, so the cells are what lose efficiency. */
+export const cellTemperatureC = (ambientC: number, irradiance: number): number =>
+  ambientC + ((NOCT_C - 20) / 800) * Math.max(irradiance, 0);
+
+export const temperatureFactor = (ambientC: number, irradiance: number, settings: SystemSettings): number =>
+  Math.max(0.75, 1 - Math.max(cellTemperatureC(ambientC, irradiance) - 25, 0) * (settings.temperatureCoefficient / 100));
+
 export const calculateHourlyEnergy = (irradiance: number, temperature: number, settings: SystemSettings): number => {
   const systemKwp = (settings.panelCount * settings.panelWattage) / 1000;
-  const temperatureFactor = Math.max(0.75, 1 - Math.max(temperature - 25, 0) * (settings.temperatureCoefficient / 100));
-  return systemKwp * (irradiance / 1000) * (settings.performanceRatio / 100) * temperatureFactor;
+  return systemKwp * (irradiance / 1000) * (settings.performanceRatio / 100) * temperatureFactor(temperature, irradiance, settings);
 };
 
 const getCloudImpactLevel = (avgCloudCover: number): CloudImpactLevel => {
@@ -323,7 +361,11 @@ export const buildSummaries = (forecast: ForecastResponse, settings: SystemSetti
 
     const maxTemperature = getNumber(forecast.daily.temperature_2m_max[index]);
     const rainProbability = getNumber(forecast.daily.precipitation_probability_max?.[index]);
-    const tempDeratingPct = Math.round(Math.max(0, Math.min(25, Math.max(maxTemperature - 25, 0) * settings.temperatureCoefficient)));
+    const temperatureLoss = hours.reduce((total, hour) => total + hour.energy * (1 - temperatureFactor(hour.temperature, hour.irradiance, settings)), 0);
+    const temperatureLossPct = hours.reduce((total, hour) => total + hour.energy, 0) > 0
+      ? (temperatureLoss / hours.reduce((total, hour) => total + hour.energy, 0)) * 100
+      : 0;
+    const tempDeratingPct = Math.round(Math.min(25, Math.max(0, temperatureLossPct)));
     const energy = hours.reduce((total, hour) => total + hour.energy, 0);
     const surplusTotal = hours.reduce((total, hour) => total + hour.surplus, 0);
 

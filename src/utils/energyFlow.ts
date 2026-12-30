@@ -49,9 +49,11 @@ const buildHourlyLoads = (
   plannedLoads.forEach((load) => {
     const end = load.startHourIndex + load.durationHours;
     day.hours.forEach((_, index) => {
-      if (index >= load.startHourIndex && index < end) {
-        loads[index] += load.powerKw;
+      // Fractional durations only fill part of their last hour, matching the planner's coverage.
+      if (index < load.startHourIndex || index >= end) {
+        return;
       }
+      loads[index] += load.powerKw * Math.min(1, end - index);
     });
   });
   return loads;

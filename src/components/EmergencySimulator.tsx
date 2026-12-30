@@ -9,12 +9,22 @@ import {
   Zap,
   ZapOff,
 } from 'lucide-react';
-import type { EmergencyDevice, EmergencyScenario } from '@/types';
+import type { Appliance, EmergencyScenario } from '@/types';
 import type { Translation } from '@/i18n';
+import { applianceName } from '@/utils/appliances';
 
 type EmergencySimulatorProps = {
   t: Translation;
   batteryCapacity: number;
+  initialSoc: number;
+  appliances: Appliance[];
+};
+
+type SimDevice = {
+  id: string;
+  name: string;
+  powerKw: number;
+  essential: boolean;
 };
 
 type LogEntry = {
@@ -24,28 +34,12 @@ type LogEntry = {
   tone: 'alert' | 'shed' | 'ok' | 'info';
 };
 
-const DEVICES: EmergencyDevice[] = [
-  { id: 'ev_charger', powerKw: 3.5, essential: false, priority: 5 },
-  { id: 'water_heater', powerKw: 2.0, essential: false, priority: 4 },
-  { id: 'dishwasher', powerKw: 1.8, essential: false, priority: 3 },
-  { id: 'washer', powerKw: 1.5, essential: false, priority: 2 },
-  { id: 'secondary_ac', powerKw: 1.2, essential: false, priority: 1 },
-  { id: 'fridge', powerKw: 0.25, essential: true, priority: 0 },
-  { id: 'security', powerKw: 0.15, essential: true, priority: 0 },
-  { id: 'lighting', powerKw: 0.12, essential: true, priority: 0 },
-  { id: 'router', powerKw: 0.05, essential: true, priority: 0 },
-];
-
-const NON_ESSENTIAL_SHED_ORDER = [...DEVICES]
-  .filter((device) => !device.essential)
-  .sort((a, b) => b.priority - a.priority);
-
 const formatLogTime = (): string => {
   const now = new Date();
   return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
 };
 
-function EmergencySimulator({ t, batteryCapacity }: EmergencySimulatorProps) {
+function EmergencySimulator({ t, batteryCapacity, initialSoc, appliances }: EmergencySimulatorProps) {
   const [scenario, setScenario] = useState<EmergencyScenario>('low_battery');
   const [isActive, setIsActive] = useState<boolean>(false);
   const [shedIds, setShedIds] = useState<Set<string>>(() => new Set());
@@ -59,15 +53,28 @@ function EmergencySimulator({ t, batteryCapacity }: EmergencySimulatorProps) {
 
   useEffect(() => () => clearTimers(), []);
 
+  const devices = useMemo<SimDevice[]>(() => appliances.map((appliance) => ({
+    id: appliance.id,
+    name: applianceName(appliance, t),
+    powerKw: appliance.powerKw,
+    essential: appliance.essential === true,
+  })), [appliances, t]);
+
+  // Heaviest non-essential load goes first, so the shed sequence frees power fastest.
+  const shedOrder = useMemo(
+    () => devices.filter((device) => !device.essential).sort((a, b) => b.powerKw - a.powerKw),
+    [devices],
+  );
+
   const effectiveBatteryKwh = Math.max(batteryCapacity, 5);
   const scenarioInfo = t.emergencyScenarios[scenario];
-  const soc = isActive ? scenarioInfo.startSoc : 82;
+  const soc = isActive ? scenarioInfo.startSoc : Math.round(initialSoc);
   const usableEnergyKwh = (effectiveBatteryKwh * Math.max(soc - 8, 2)) / 100;
 
   const { activeLoadKw, savedKw, runtimeHours } = useMemo(() => {
     let active = 0;
     let saved = 0;
-    DEVICES.forEach((device) => {
+    devices.forEach((device) => {
       if (shedIds.has(device.id)) {
         saved += device.powerKw;
       } else {
@@ -80,7 +87,7 @@ function EmergencySimulator({ t, batteryCapacity }: EmergencySimulatorProps) {
       savedKw: Number(saved.toFixed(2)),
       runtimeHours: Math.min(99, Number(hours.toFixed(1))),
     };
-  }, [shedIds, usableEnergyKwh]);
+  }, [devices, shedIds, usableEnergyKwh]);
 
   const appendLog = (message: string, tone: LogEntry['tone']): void => {
     setLogs((current) => [
@@ -100,31 +107,28 @@ function EmergencySimulator({ t, batteryCapacity }: EmergencySimulatorProps) {
     appendLog(t.emergencyLogEvents.triggered(meta.label, meta.startSoc), 'alert');
 
     // Stagger automated load shedding so user can watch the protection sequence live.
-    NON_ESSENTIAL_SHED_ORDER.forEach((device, index) => {
+    shedOrder.forEach((device, index) => {
       const timerId = window.setTimeout(() => {
         setShedIds((prev) => {
           const updated = new Set(prev);
           updated.add(device.id);
           return updated;
         });
-        appendLog(
-          t.emergencyLogEvents.shedding(t.emergencyDevices[device.id], device.powerKw.toFixed(1)),
-          'shed',
-        );
+        appendLog(t.emergencyLogEvents.shedding(device.name, device.powerKw.toFixed(1)), 'shed');
       }, 320 + index * 340);
       timersRef.current.push(timerId);
     });
 
     const finalizeTimer = window.setTimeout(() => {
-      const essentialDraw = DEVICES.filter((d) => d.essential).reduce((sum, d) => sum + d.powerKw, 0);
-      const totalSaved = NON_ESSENTIAL_SHED_ORDER.reduce((sum, d) => sum + d.powerKw, 0);
+      const essentialDraw = devices.filter((d) => d.essential).reduce((sum, d) => sum + d.powerKw, 0);
+      const totalSaved = shedOrder.reduce((sum, d) => sum + d.powerKw, 0);
       const energyLeft = (effectiveBatteryKwh * Math.max(meta.startSoc - 8, 2)) / 100;
       const newRuntime = Math.min(99, energyLeft / Math.max(essentialDraw, 0.15));
       appendLog(
         t.emergencyLogEvents.stabilized(totalSaved.toFixed(1), newRuntime.toFixed(1)),
         'ok',
       );
-    }, 320 + NON_ESSENTIAL_SHED_ORDER.length * 340 + 250);
+    }, 320 + shedOrder.length * 340 + 250);
     timersRef.current.push(finalizeTimer);
   };
 
@@ -135,7 +139,7 @@ function EmergencySimulator({ t, batteryCapacity }: EmergencySimulatorProps) {
     setLogs([{ id: `${Date.now()}`, time: formatLogTime(), message: t.emergencyLogEvents.reset, tone: 'info' }]);
   };
 
-  const toggleDevice = (device: EmergencyDevice): void => {
+  const toggleDevice = (device: SimDevice): void => {
     if (!isActive || device.essential) {
       return;
     }
@@ -144,17 +148,17 @@ function EmergencySimulator({ t, batteryCapacity }: EmergencySimulatorProps) {
       const wasShed = updated.has(device.id);
       if (wasShed) {
         updated.delete(device.id);
-        appendLog(t.emergencyLogEvents.manualToggleOn(t.emergencyDevices[device.id]), 'info');
+        appendLog(t.emergencyLogEvents.manualToggleOn(device.name), 'info');
       } else {
         updated.add(device.id);
-        appendLog(t.emergencyLogEvents.manualToggleOff(t.emergencyDevices[device.id]), 'shed');
+        appendLog(t.emergencyLogEvents.manualToggleOff(device.name), 'shed');
       }
       return updated;
     });
   };
 
-  const nonEssential = DEVICES.filter((d) => !d.essential);
-  const essential = DEVICES.filter((d) => d.essential);
+  const nonEssential = devices.filter((d) => !d.essential);
+  const essential = devices.filter((d) => d.essential);
 
   return (
     <section className={`card emergency-card ${isActive ? 'is-emergency' : ''}`} id="emergency-simulator">
@@ -231,12 +235,12 @@ function EmergencySimulator({ t, batteryCapacity }: EmergencySimulatorProps) {
         <div className="em-kpi">
           <span className="em-kpi-label">{t.emergencyActiveLoad}</span>
           <strong>{activeLoadKw.toFixed(2)} kW</strong>
-          <small><Zap size={13} /> {essential.length} / {DEVICES.length}</small>
+          <small><Zap size={13} /> {essential.length} / {devices.length}</small>
         </div>
         <div className="em-kpi highlight">
           <span className="em-kpi-label">{t.emergencyEstRuntime}</span>
           <strong>{runtimeHours} <small>{t.emergencyHoursUnit}</small></strong>
-          <small>{batteryCapacity > 0 ? `${batteryCapacity} kWh` : '5 kWh ref'}</small>
+          <small>{batteryCapacity > 0 ? `${batteryCapacity} kWh` : t.emergencyCapacityRef(effectiveBatteryKwh)}</small>
         </div>
       </div>
 
@@ -244,6 +248,7 @@ function EmergencySimulator({ t, batteryCapacity }: EmergencySimulatorProps) {
         <div className="device-group">
           <h4><ZapOff size={15} /> {t.emergencyNonEssentialGroup}</h4>
           <div className="device-list">
+            {nonEssential.length === 0 && <p className="log-empty">{t.emergencyNoNonEssential}</p>}
             {nonEssential.map((device) => {
               const isShed = shedIds.has(device.id);
               return (
@@ -256,7 +261,7 @@ function EmergencySimulator({ t, batteryCapacity }: EmergencySimulatorProps) {
                 >
                   <div className="device-item-info">
                     <Power size={14} />
-                    <span>{t.emergencyDevices[device.id]}</span>
+                    <span>{device.name}</span>
                   </div>
                   <div className="device-item-meta">
                     <small>{device.powerKw} kW</small>
@@ -273,11 +278,12 @@ function EmergencySimulator({ t, batteryCapacity }: EmergencySimulatorProps) {
         <div className="device-group">
           <h4><ShieldCheck size={15} /> {t.emergencyEssentialGroup}</h4>
           <div className="device-list">
+            {essential.length === 0 && <p className="log-empty">{t.emergencyNoEssential}</p>}
             {essential.map((device) => (
               <div className="device-item protected" key={device.id}>
                 <div className="device-item-info">
                   <ShieldCheck size={14} />
-                  <span>{t.emergencyDevices[device.id]}</span>
+                  <span>{device.name}</span>
                 </div>
                 <div className="device-item-meta">
                   <small>{device.powerKw} kW</small>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'solar-assistant-v1.1.1';
+const CACHE_NAME = 'solar-assistant-v1.2.0';
 const PRECACHE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const SKIP_CACHE = ['/src/', '/@vite', '/@react-refresh', '/node_modules/'];
 
@@ -34,8 +34,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy)).catch(() => undefined);
+          const contentType = response.headers.get('content-type') || '';
+          if (response.ok && contentType.includes('text/html')) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy)).catch(() => undefined);
+          }
           return response;
         })
         .catch(() => caches.match('./index.html').then((cached) => cached || caches.match('./'))),

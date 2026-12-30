@@ -82,10 +82,10 @@ import {
   isValidSettings,
   LANG_KEY,
   MAX_APPLIANCES,
-  normalizeAppliances,
   readStoredLanguage,
   readStoredSettings,
   readStoredSnapshot,
+  sanitizeSettings,
   saveForecastSnapshot,
   SETTINGS_KEY,
 } from '@/utils/solarEngine';
@@ -568,10 +568,7 @@ function App() {
   };
 
   const applySettings = (): void => {
-    const cleaned: SystemSettings = {
-      ...draftSettings,
-      appliances: normalizeAppliances(draftSettings.appliances),
-    };
+    const cleaned: SystemSettings = sanitizeSettings(draftSettings);
     if (!isValidSettings(cleaned)) {
       setErrorMessage(t.invalidSettings);
       return;
@@ -1164,7 +1161,14 @@ function App() {
           </button>
         </section>
 
-        {settings.systemType !== 'gridtied' && <EmergencySimulator t={t} batteryCapacity={settings.batteryCapacity} />}
+        {settings.systemType !== 'gridtied' && (
+          <EmergencySimulator
+            t={t}
+            batteryCapacity={settings.batteryCapacity}
+            initialSoc={settings.batteryInitialSoc}
+            appliances={settings.appliances}
+          />
+        )}
 
         <section className="card forecast-card">
           <div className="section-header forecast-header">
@@ -1510,9 +1514,6 @@ function App() {
                     <small className="field-help">{t.tempCoeffHelp}</small>
                   </label>
                 </div>
-                {draftSettings.systemType === 'gridtied' && (
-                  <p className="field-help">{t.batteryNotUsedHint}</p>
-                )}
               </div>
 
               <div className="settings-section">
@@ -1568,12 +1569,22 @@ function App() {
                           onChange={(event) => updateDraftApplianceNumber(appliance.id, 'durationHours', event.target.value)}
                         />
                       </label>
+                      <label className="field appliance-essential">
+                        <span>{t.applianceEssentialLabel}</span>
+                        <input
+                          type="checkbox"
+                          checked={appliance.essential === true}
+                          onChange={(event) => updateDraftAppliance(appliance.id, { essential: event.target.checked })}
+                        />
+                        <small className="field-help">{t.applianceEssentialHelp}</small>
+                      </label>
                       <div className="appliance-edit-meta">
                         <small>{t.applianceDailyKwh(applianceKwh(appliance).toFixed(2))}</small>
                         <button
                           type="button"
                           className="icon-danger"
                           onClick={() => removeDraftAppliance(appliance.id)}
+                          disabled={draftSettings.appliances.length <= 1}
                           aria-label={t.applianceRemove}
                           title={t.applianceRemove}
                         >

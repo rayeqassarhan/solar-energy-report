@@ -162,7 +162,6 @@ export type Translation = {
   batteryEfficiencyHelp: string;
   batteryInitialSocLabel: string;
   batteryInitialSocHelp: string;
-  batteryNotUsedHint: string;
 
   // Appliance editor
   appliancesSection: string;
@@ -175,6 +174,8 @@ export type Translation = {
   applianceDurationLabel: string;
   applianceDailyKwh: (kwh: string) => string;
   applianceRemove: string;
+  applianceEssentialLabel: string;
+  applianceEssentialHelp: string;
   applianceLimitHint: string;
   applianceManage: string;
 
@@ -280,7 +281,9 @@ export type Translation = {
   emergencyManualOn: string;
   emergencyLogTitle: string;
   emergencyIdleHint: string;
-  emergencyDevices: Record<string, string>;
+  emergencyNoEssential: string;
+  emergencyNoNonEssential: string;
+  emergencyCapacityRef: (kwh: number) => string;
   emergencyLogEvents: {
     triggered: (scenario: string, soc: number) => string;
     shedding: (name: string, kw: string) => string;
@@ -492,7 +495,6 @@ export const translations: Record<Language, Translation> = {
     batteryEfficiencyHelp: 'تشمل خسائر الشحن والتفريغ والتحويل',
     batteryInitialSocLabel: 'نسبة الشحن بداية اليوم (%)',
     batteryInitialSocHelp: 'نقطة البداية لشحن البطارية عند حساب تدفق الطاقة',
-    batteryNotUsedHint: 'النظام المتصل بالشبكة لا يستخدم بطارية، لذلك أُهملت هذه القيم في الحساب.',
 
     appliancesSection: 'الأجهزة الكهربائية',
     appliancesSectionHint: 'أضف أجهزتك وحدّد قدرتها ومدة تشغيلها — تُحسب ضمن استهلاك اليوم وخطة التشغيل',
@@ -504,6 +506,8 @@ export const translations: Record<Language, Translation> = {
     applianceDurationLabel: 'المدة (ساعة)',
     applianceDailyKwh: (kwh) => `${kwh} kWh يومياً`,
     applianceRemove: 'حذف',
+    applianceEssentialLabel: 'حمل حرج',
+    applianceEssentialHelp: 'الأحمال الحرجة لا تُفصل تلقائياً في محاكي الطوارئ (مثل الثلاجة والراوتر).',
     applianceLimitHint: 'حتى ١٢ جهازاً، بقدرة قصوى ٢٠ kW ومدة ١٢ ساعة لكل جهاز.',
     applianceManage: 'إدارة الأجهزة',
 
@@ -645,17 +649,9 @@ export const translations: Record<Language, Translation> = {
     emergencyManualOn: 'يعمل',
     emergencyLogTitle: 'سجل الأتمتة الفوري',
     emergencyIdleHint: 'اضغط «تفعيل محاكاة الطوارئ» لمشاهدة تسلسل فصل الأحمال التلقائي وقياس الساعات المضافة للبطارية.',
-    emergencyDevices: {
-      ev_charger: 'شاحن السيارة الكهربائية',
-      water_heater: 'سخان المياه الكهربائي',
-      dishwasher: 'الجلاية',
-      washer: 'الغسالة',
-      secondary_ac: 'تكييف إضافي',
-      fridge: 'الثلاجة والفريزر',
-      router: 'الإنترنت والراوتر',
-      lighting: 'الإضاءة الأساسية',
-      security: 'الأمان والكاميرات',
-    },
+    emergencyNoEssential: 'لم تحدّد أي جهاز كحمل حرج. افتح الإعدادات وفعّل «حمل حرج» على الأجهزة التي لا تريد فصلها.',
+    emergencyNoNonEssential: 'كل أجهزتك محدّدة كأحمال حرجة، لذلك لا يوجد ما يُفصل تلقائياً.',
+    emergencyCapacityRef: (kwh) => `${kwh} kWh (مرجع أدنى)`,
     emergencyLogEvents: {
       triggered: (scenario, soc) => `تم رصد حالة طوارئ: ${scenario} (الشحن ${soc}%).`,
       shedding: (name, kw) => `أتمتة الفصل: تم إيقاف «${name}» وتوفير ${kw} kW.`,
@@ -861,7 +857,6 @@ export const translations: Record<Language, Translation> = {
     batteryEfficiencyHelp: 'Accounts for charge, discharge and conversion losses',
     batteryInitialSocLabel: 'State of charge at day start (%)',
     batteryInitialSocHelp: 'Starting point for the daily flow simulation',
-    batteryNotUsedHint: 'A grid-tied system has no battery, so these values are ignored in the calculation.',
 
     appliancesSection: 'Electrical appliances',
     appliancesSectionHint: 'Add your own appliances with power and runtime — they feed the daily load and schedule',
@@ -873,6 +868,8 @@ export const translations: Record<Language, Translation> = {
     applianceDurationLabel: 'Duration (hours)',
     applianceDailyKwh: (kwh) => `${kwh} kWh / day`,
     applianceRemove: 'Remove',
+    applianceEssentialLabel: 'Essential load',
+    applianceEssentialHelp: 'Essential loads are never shed first in the emergency simulator (fridge, router…).',
     applianceLimitHint: 'Up to 12 appliances, max 20 kW and 12 hours each.',
     applianceManage: 'Manage appliances',
 
@@ -1014,17 +1011,9 @@ export const translations: Record<Language, Translation> = {
     emergencyManualOn: 'Online',
     emergencyLogTitle: 'Live Automation Log',
     emergencyIdleHint: 'Click "Trigger Emergency Sim" to watch automated load-shedding protect battery runtime in real time.',
-    emergencyDevices: {
-      ev_charger: 'EV Charger',
-      water_heater: 'Water Heater',
-      dishwasher: 'Dishwasher',
-      washer: 'Washing Machine',
-      secondary_ac: 'Secondary AC',
-      fridge: 'Fridge & Freezer',
-      router: 'Internet & Router',
-      lighting: 'Essential Lighting',
-      security: 'Security Cameras',
-    },
+    emergencyNoEssential: 'No appliance is marked as essential yet. Open settings and tick "Essential load" for the ones that must stay on.',
+    emergencyNoNonEssential: 'Every appliance is marked essential, so there is nothing to shed.',
+    emergencyCapacityRef: (kwh) => `${kwh} kWh (minimum reference)`,
     emergencyLogEvents: {
       triggered: (scenario, soc) => `Emergency detected: ${scenario} (SOC ${soc}%).`,
       shedding: (name, kw) => `Auto-shed: disconnected "${name}" — saved ${kw} kW.`,

@@ -81,6 +81,8 @@ export type Appliance = {
   powerKw: number;
   durationHours: number;
   kind: ApplianceKind;
+  /** Kept powered by the emergency simulator instead of being shed first. */
+  essential?: boolean;
 };
 
 export type SystemSettings = {
