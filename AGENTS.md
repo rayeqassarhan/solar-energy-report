@@ -22,6 +22,10 @@
 - `src/components/EnergyFlowCard.tsx` — stacked coverage/destination bars, KPIs and SOC note fed by `simulateEnergyFlow`.
 - `src/index.css` — all styling (Tailwind is available but the design system is hand-written CSS).
 
+## Docs
+
+- `docs/formulas.md` — Arabic reference for every equation in the app (hourly energy, temperature derating, error margin, battery SOC, self-consumption/sufficiency, planner scoring, alert thresholds) plus a section on the model's simplifications. Update it when a formula changes.
+
 ## Conventions & gotchas
 
 - Dark mode is driven by `document.documentElement.dataset.theme`; base tokens live in `:root`, overrides in the `[data-theme='dark']` block at the end of `index.css`. New components need an entry there when they hardcode light colors.
